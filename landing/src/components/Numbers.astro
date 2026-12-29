@@ -1,0 +1,151 @@
+---
+import { type } from "../lib/build-engine";
+
+/** The Ethiopian year begins on 11 September, or a day later before a leap year. */
+const now = new Date();
+const year = String(now.getFullYear() - (now >= new Date(now.getFullYear(), 8, 11) ? 7 : 8));
+---
+
+<section class="section numbers">
+	<div class="wrap top">
+		<div>
+			<h2>Write the year in Ge'ez.</h2>
+			<p class="lead">Put a backtick before a number, up to 99,999,999.</p>
+		</div>
+		<div class="ask">
+			<label for="number">Number</label>
+			<div class="field">
+				<kbd aria-hidden="true">`</kbd>
+				<input id="number" type="text" inputmode="numeric" maxlength="8" autocomplete="off" value={year} data-year={year} />
+			</div>
+		</div>
+	</div>
+
+	<div class="screen">
+		<canvas aria-hidden="true"></canvas>
+		<output for="number" lang="am">{type(`\`${year}`).text}</output>
+	</div>
+</section>
+
+<script>
+	import { engine } from "../lib/engine";
+	import { Field } from "../lib/field";
+
+	const root = document.querySelector<HTMLElement>(".numbers")!;
+	const screen = root.querySelector<HTMLElement>(".screen")!;
+	const input = root.querySelector("input")!;
+	const output = root.querySelector("output")!;
+	const gutter = () => Number.parseFloat(getComputedStyle(root.querySelector(".wrap")!).paddingLeft);
+
+	const [type, field] = await Promise.all([
+		engine(),
+		Field.create(root.querySelector("canvas")!, {
+			box: () => {
+				const { clientWidth: width, clientHeight: height } = screen;
+				return { x: gutter(), y: height * 0.14, w: width - gutter() * 2, h: height * 0.72 };
+			},
+		}).catch(() => null),
+	]);
+	if (field) screen.classList.add("drawn");
+
+	function show() {
+		const digits = input.value.replace(/\D/g, "").replace(/^0+/, "");
+		if (digits !== input.value) input.value = digits;
+		const text = digits ? type(`\`${digits}`).text : "";
+		output.textContent = text;
+		field?.show(text);
+	}
+
+	show();
+	input.addEventListener("input", () => {
+		show();
+		field?.ring();
+	});
+	input.addEventListener("blur", () => {
+		if (input.value === "") input.value = input.dataset.year!;
+		show();
+	});
+</script>
+
+<style>
+	.top {
+		display: grid;
+		grid-template-columns: 1fr minmax(260px, 360px);
+		align-items: end;
+		gap: 32px 64px;
+	}
+
+	label {
+		display: block;
+		margin-bottom: 8px;
+		font-weight: 560;
+	}
+
+	.field {
+		display: flex;
+		align-items: center;
+		height: 60px;
+		border-radius: var(--radius);
+		background: var(--ink);
+		color: var(--ground);
+		font-family: var(--mono);
+		font-size: 24px;
+	}
+
+	.field:focus-within {
+		outline: 3px solid var(--ink);
+		outline-offset: 3px;
+	}
+
+	.field kbd {
+		padding-left: 18px;
+		font: inherit;
+	}
+
+	input {
+		width: 100%;
+		height: 100%;
+		padding: 0 18px 0 2px;
+		border: 0;
+		background: none;
+		color: inherit;
+		outline: none;
+	}
+
+	.screen {
+		position: relative;
+		height: clamp(220px, 34vw, 560px);
+		margin-top: clamp(32px, 4vw, 64px);
+		overflow: hidden;
+	}
+
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		font-family: var(--type);
+		mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+	}
+
+	output {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		padding-inline: var(--gutter);
+		font-size: 17vw;
+		line-height: 1;
+	}
+
+	/* Still read aloud when it changes, only not seen twice. */
+	.drawn output {
+		opacity: 0;
+	}
+
+	@media (max-width: 720px) {
+		.top {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>
