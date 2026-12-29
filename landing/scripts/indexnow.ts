@@ -6,10 +6,14 @@ const site = "https://tryqelem.netlify.app";
 const sitemap = await (await fetch(`${site}/sitemap.xml`)).text();
 const urlList = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
 
-const answer = await fetch("https://api.indexnow.org/indexnow", {
-	method: "POST",
-	headers: { "Content-Type": "application/json; charset=utf-8" },
-	body: JSON.stringify({ host: new URL(site).host, key, urlList }),
-});
-console.log(`IndexNow: ${answer.status} for ${urlList.length} pages`);
-if (!answer.ok) process.exit(1);
+// They pass the news on to each other, so one that takes it is enough. Bing is often too busy for
+// sites on netlify.app. The page is live by now, so this never fails the deploy.
+for (const engine of ["www.bing.com", "yandex.com", "search.seznam.cz"]) {
+	const answer = await fetch(`https://${engine}/indexnow`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json; charset=utf-8" },
+		body: JSON.stringify({ host: new URL(site).host, key, urlList }),
+	}).catch(() => null);
+	console.log(`IndexNow: ${engine} says ${answer?.status ?? "nothing"} to ${urlList.length} pages`);
+	if (answer?.ok) break;
+}
