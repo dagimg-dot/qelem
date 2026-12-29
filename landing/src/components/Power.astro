@@ -1,0 +1,67 @@
+---
+import Mark from "./Mark.astro";
+---
+
+<section class="section power">
+	<div class="wrap">
+		<button type="button" data-power aria-pressed="true" aria-label="Type Amharic">
+			<Mark size="100%" />
+		</button>
+		<div>
+			<h2>Off means off.</h2>
+			<p class="lead">
+				<span lang="am">ቀለም</span> means colour, and ink. Press the dots: four end a sentence in Amharic, one
+				ends it in English. The icon in your tray does the same.
+			</p>
+			<ul>
+				<li>Off, you have your plain keyboard back.</li>
+				<li>Password fields get plain English, even while it's on.</li>
+				<li>Nothing you type is stored.</li>
+			</ul>
+		</div>
+	</div>
+</section>
+
+<style>
+	.wrap {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: center;
+		gap: 48px clamp(48px, 8vw, 140px);
+	}
+
+	button {
+		width: 100%;
+		max-width: 600px;
+		border-radius: 40px;
+		transition: transform 200ms var(--ease);
+	}
+
+	button :global(svg) {
+		height: auto;
+		aspect-ratio: 1;
+	}
+
+	button:active {
+		transform: scale(0.97);
+	}
+
+	ul {
+		display: grid;
+		gap: 14px;
+		margin-top: 36px;
+		font-size: clamp(20px, 1.9vw, 28px);
+		font-weight: 560;
+		line-height: 1.25;
+	}
+
+	@media (max-width: 720px) {
+		.wrap {
+			grid-template-columns: 1fr;
+		}
+
+		button {
+			max-width: 300px;
+		}
+	}
+</style>
