@@ -10,6 +10,12 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const session = b.createModule(.{
+        .root_source_file = b.path("src/session/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "engine", .module = engine }},
+    });
     const main = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
@@ -23,7 +29,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(exe);
 
     const test_step = b.step("test", "Run unit tests");
-    for ([_]*std.Build.Module{engine}) |layer| {
+    for ([_]*std.Build.Module{ engine, session }) |layer| {
         const tests = b.addTest(.{ .root_module = layer });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
