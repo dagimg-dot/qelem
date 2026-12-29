@@ -1,0 +1,115 @@
+<p align="center">
+  <img src="assets/qelem.svg" width="112" alt="">
+</p>
+
+<h1 align="center">Qelem · ቀለም</h1>
+
+<p align="center">
+  An Amharic keyboard for Linux.<br>
+  Type <code>selam</code> and get ሰላም, in the apps you already use.
+</p>
+
+<p align="center">
+  <a href="#typing">Typing</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#set-it-up">Set it up</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#development">Development</a>
+</p>
+
+Qelem works on niri, Sway, labwc, Wayfire, Hyprland, COSMIC, KDE Plasma and GNOME. It is one small program that talks to the desktop itself, so it doesn't need fcitx5. GNOME only lets keyboards in through IBus, which it already runs.
+
+It is new and in its first days of daily use.
+
+## Typing
+
+Type the sound of a letter: a consonant, then its vowel.
+
+| Keys | Letter | | Keys | Letter |
+|---|---|---|---|---|
+| `le` | ለ | | `lE` or `lee` | ሌ |
+| `lu` | ሉ | | `l` | ል |
+| `li` | ሊ | | `lo` | ሎ |
+| `la` | ላ | | `lua` | ሏ |
+
+Capital letters are different sounds:
+
+| Keys | Letter | | Keys | Letter |
+|---|---|---|---|---|
+| `t` `T` | ት ጥ | | `n` `N` | ን ኝ |
+| `c` `C` | ች ጭ | | `s` `S` | ስ ጽ |
+| `p` `P` | ፕ ጵ | | `h` `H` | ህ ሕ |
+| `z` `Z` | ዝ ዥ | | `x` | ሽ |
+
+A few more that help:
+
+| Keys | Result | |
+|---|---|---|
+| `ssra` | ሥራ | Doubled letters give the other letter with the same sound |
+| `mel'ak` | መልአክ | `'` keeps two letters apart |
+| `new.` | ነው። | A dot ends the sentence, and stays a dot in `3.5` |
+| `` `2018 `` | ፳፻፲፰ | Ge'ez numbers |
+
+There is no timer: a letter waits for its vowel as long as you do. Password fields get plain English. Old X11 apps do too.
+
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dagimg-dot/qelem/main/scripts/install.sh | sh
+```
+
+It works on any distribution with glibc, on x86_64 and arm64. Run it again to update. To remove Qelem:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dagimg-dot/qelem/main/scripts/install.sh | sh -s -- --uninstall
+```
+
+## Set it up
+
+**niri, Sway, labwc, Wayfire, Hyprland and COSMIC**
+
+The installer starts Qelem, now and at every login. Bind a key to `qelem toggle`. On niri:
+
+```kdl
+Mod+Space repeat=false { spawn "qelem" "toggle"; }
+```
+
+Wayfire also needs `enable_input_method_v2 = true` under `[workarounds]`.
+
+**KDE Plasma**
+
+Choose Qelem in System Settings › Virtual Keyboard, and bind a key to `qelem toggle`.
+
+**GNOME**
+
+Log out and in. Add Qelem in Settings › Keyboard › Input Sources, and switch with `Super+Space`.
+
+## Commands
+
+| Command | |
+|---|---|
+| `qelem toggle` | Switches between Amharic and English |
+| `qelem on`, `qelem off` | Switches to Amharic, or to English |
+| `qelem status` | Prints `amharic` or `english` |
+| `qelem quit` | Stops the keyboard |
+| `qelem type` | Turns the keys on standard input into Amharic |
+
+The tray icon shows four dots (።) in Amharic and one in English. Click it to switch. On GNOME, the top bar shows the language and `Super+Space` takes the place of these commands.
+
+## Development
+
+You need [Zig](https://ziglang.org/download/) 0.17, `wayland-scanner`, and the development files of `wayland-client` and `xkbcommon`.
+
+```sh
+zig build           # makes zig-out/bin/qelem
+zig build test      # unit tests
+tests/live/all.sh   # types into every desktop, each in its own container
+```
+
+To install your own build, run `zig build --release=safe` and `sudo cp -r zig-out/* /usr/`.
+
+To make a release, set the version in `build.zig.zon` and `packaging/qelem.xml`, then push a tag such as `v0.1.0`.
+
+## License
+
+[MIT](LICENSE). The files in `protocols/` carry their own licenses.
