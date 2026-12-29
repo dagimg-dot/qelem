@@ -1,0 +1,11 @@
+# Hyprland, which Fedora doesn't have. Runs in a window of labwc.
+FROM debian:testing
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        hyprland labwc dbus-daemon libgl1-mesa-dri libegl-mesa0 libgles2 xkb-data \
+        python3-gi gir1.2-gtk-4.0 libwayland-client0 libxkbcommon0 procps \
+    && rm -rf /var/lib/apt/lists/*
+RUN setcap -r /usr/bin/Hyprland 2>/dev/null; true
+
+RUN useradd -m tester
+USER tester

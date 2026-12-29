@@ -1,0 +1,433 @@
+"""Types into a private desktop and checks what arrives in a text field.
+
+    run.py DESKTOP [TEST...]
+
+A test that is named twice runs twice. Real key presses go in, the way a keyboard
+would send them. `all.sh` runs every desktop in a container.
+
+What it reads from the environment:
+
+    QELEM=file         the program to test, instead of zig-out/bin/qelem
+    PROBE=chromium     types into Chromium instead of a GTK window
+    PICTURES=folder    keeps pictures of the sign
+    LOGS=1             prints what every program had to say
+    XTST=file          where libXtst is, if it isn't installed
+"""
+import glob, json, os, subprocess, sys, tempfile, time
+
+from desk import BACKSPACE, CODES, CTRL, ENTER, HERE, KP_ENTER, QELEM, SHIFT, STARTS_QELEM, TAB, Desk
+
+
+def english(desk):
+    desk.type("Hello, World.")
+    desk.expect("plain", "Hello, World.")
+
+
+def words(desk):
+    desk.toggle()
+    desk.type("selam")
+    desk.expect("plain", "ሰላ", "ም")
+    desk.type(" nachu ameseginalehu. luaalawinet meSHef ")
+    desk.expect("plain", "ሰላም ናችሁ አመሰጊናለሁ። ሉዓላዊነት መጽሐፍ ")
+    desk.toggle()
+    desk.type("ok")
+    desk.expect("plain", "ሰላም ናችሁ አመሰጊናለሁ። ሉዓላዊነት መጽሐፍ ok")
+
+
+def switching_finishes_the_letter(desk):
+    desk.toggle()
+    desk.type("l")
+    desk.expect("plain", "", "ል")
+    desk.toggle()
+    desk.expect("plain", "ል")
+    desk.type("a")
+    desk.expect("plain", "ልa")
+
+
+def backspace(desk):
+    desk.toggle()
+    desk.type("sela")
+    desk.tap(BACKSPACE)
+    desk.expect("plain", "ሰ", "ል")
+    desk.tap(BACKSPACE)
+    desk.expect("plain", "ሰ")
+    desk.tap(BACKSPACE)
+    desk.expect("plain", "")
+    desk.toggle()
+
+
+def held_backspace(desk):
+    desk.toggle()
+    desk.type("selamselamselamselam")
+    desk.tap(BACKSPACE, seconds=1.2)
+    desk.expect("plain", "")
+    desk.type("l ")
+    time.sleep(0.5)
+    desk.expect("plain", "ል ")
+    desk.toggle()
+
+
+def held_letter(desk):
+    desk.toggle()
+    desk.tap(CODES["l"], seconds=0.62)
+    time.sleep(0.3)
+    count = len(desk.read()["text"]["plain"])
+    assert 5 <= count <= 11, f"holding l for 0.6 s typed {count} letters"
+    desk.type("a ")
+    desk.expect("plain", "ል" * count + "ላ ")
+    desk.toggle()
+
+
+def filled_field_stays(desk):
+    desk.toggle()
+    desk.tap(TAB)
+    desk.expect("filled", "500")
+    time.sleep(0.3)
+    desk.expect("filled", "500")
+    desk.type("l")
+    desk.expect("filled", "", "ል")
+    desk.type("a ")
+    desk.expect("filled", "ላ ")
+    desk.toggle()
+    desk.tap(CODES["a"], CTRL)
+    desk.type("500")
+
+
+def quick_tabs(desk):
+    """A quick Tab once left the key stuck, and it repeated forever."""
+    desk.toggle()
+    for seconds in (0.003, 0.003, 0.02, 0.001):
+        desk.tap(TAB, seconds=seconds)
+        time.sleep(0.05)
+    focus = desk.read()["focus"]
+    time.sleep(1)
+    assert desk.read()["focus"] == focus, "Tab got stuck"
+    desk.toggle()
+    while desk.read()["focus"] != "plain":
+        desk.tap(TAB)
+        time.sleep(0.1)
+
+
+def letter_stays_behind(desk):
+    desk.toggle()
+    desk.type("l")
+    desk.tap(TAB)
+    desk.tap(TAB, SHIFT)
+    desk.expect("plain", "ል")
+    desk.type("a ")
+    time.sleep(0.2)
+    text = desk.read()["text"]["plain"]
+    assert text in ("አ ", "ልአ "), text
+    desk.toggle()
+
+
+def clicking_away(desk):
+    """An unfinished letter must not turn up in the next field."""
+    desk.toggle()
+    desk.type("selam")
+    desk.expect("plain", "ሰላ", "ም")
+    desk.click("area")
+    time.sleep(0.2)
+    desk.type("la ")
+    desk.expect("area", "ላ ")
+    print("      left behind: " + repr(desk.read()["text"]["plain"]))
+    desk.tap(CODES["a"], CTRL)
+    desk.tap(BACKSPACE)
+    desk.toggle()
+
+
+def keys_while_the_focus_moves(desk):
+    """No key gets lost between two fields, whichever of them it lands in."""
+    desk.toggle()
+    for _ in range(8):
+        desk.go_to("area")
+        time.sleep(0.05)
+        desk.type("la ")
+        desk.expect("area", "ላ ")
+        desk.tap(CODES["a"], CTRL)
+        desk.tap(BACKSPACE)
+        desk.back_from("area")
+        time.sleep(0.05)
+        desk.type("l")
+        desk.tap(TAB)
+        desk.tap(TAB, SHIFT)
+        desk.type("a ")
+        desk.wait_for(lambda: desk.read()["text"]["plain"] in ("አ ", "ልአ "), "a letter typed right after Shift+Tab: " + str(desk.read()), 1)
+        desk.tap(CODES["a"], CTRL)
+        desk.tap(BACKSPACE)
+    desk.toggle()
+
+
+def password(desk):
+    desk.toggle()
+    desk.go_to("password")
+    time.sleep(0.1)
+    desk.type("selam'")
+    desk.expect("password", "selam'")
+    desk.tap(CODES["a"], CTRL)
+    desk.tap(BACKSPACE)
+    desk.back_from("password")
+    # GNOME takes its keyboards away in a password field, and is slow to bring
+    # them back.
+    time.sleep(1 if desk.name == "gnome" else 0.05)
+    desk.type("la ")
+    desk.expect("plain", "ላ ")
+    desk.toggle()
+
+
+def shortcuts(desk):
+    desk.toggle()
+    desk.type("selam")
+    desk.tap(CODES["a"], CTRL)
+    desk.expect("plain", "ሰላም")
+    desk.tap(CODES["c"], CTRL)
+    desk.tap(BACKSPACE)
+    desk.expect("plain", "")
+    desk.tap(CODES["v"], CTRL)
+    desk.expect("plain", "ሰላም")
+    desk.toggle()
+
+
+def instant_shortcuts(desk):
+    """Programs press a shortcut and let go of it in no time."""
+    desk.toggle()
+    for _ in range(10):
+        desk.type("la")
+        for code, down in ((CTRL, True), (CODES["a"], True), (CODES["a"], False), (CTRL, False)):
+            desk.key(code, down)
+        time.sleep(0.05)
+        desk.tap(BACKSPACE)
+        desk.expect("plain", "")
+        desk.tap(TAB)
+        for code, down in ((SHIFT, True), (TAB, True), (TAB, False), (SHIFT, False)):
+            desk.key(code, down)
+        time.sleep(0.05)
+        assert desk.read()["focus"] == "plain", desk.read()["focus"]
+    desk.type("sela ")
+    desk.expect("plain", "ሰላ ")
+    desk.toggle()
+
+
+def enter_after_letter(desk):
+    desk.toggle()
+    desk.go_to("area")
+    # The next field needs a moment before it takes Amharic.
+    time.sleep(0.05)
+    desk.type("l")
+    desk.tap(ENTER)
+    desk.type("l")
+    desk.tap(KP_ENTER)
+    desk.type("la ")
+    desk.expect("area", "ል\nል\nላ ")
+    desk.tap(CODES["a"], CTRL)
+    desk.tap(BACKSPACE)
+    desk.toggle()
+
+
+def fast_typing(desk):
+    """Keys overlap when people type fast."""
+    desk.toggle()
+    codes = [CODES[char] for char in "selamnewenasra " * 6]
+    for code, following in zip(codes, codes[1:] + [None]):
+        desk.key(code, True)
+        time.sleep(0.004)
+        if following != code:
+            time.sleep(0.002)
+        desk.key(code, False)
+    desk.expect("plain", "ሰላምነወናስራ " * 6)
+    desk.toggle()
+
+
+def many_switches(desk):
+    for _ in range(20):
+        desk.toggle()
+    desk.type("ok")
+    desk.expect("plain", "ok")
+
+
+def killed(desk):
+    """English has to work at once, even with a key down."""
+    desk.toggle()
+    desk.type("l")
+    desk.key(CODES["s"], True)
+    time.sleep(0.03)
+    desk.kill_qelem()
+    desk.key(CODES["s"], False)
+    time.sleep(0.6)
+    # The unfinished letter may be typed or dropped, now or with the next key.
+    desk.type("ok")
+    right = lambda: desk.read()["text"]["plain"] in ("ልok", "ልስok") and desk.read()["pending"] == ""
+    desk.wait_for(right, "ok after the crash, but got " + str(desk.read()), 1.5)
+    desk.revive_qelem()
+
+
+def second_one_waits(desk):
+    """The compositor takes one input method. Whichever that is, no key gets
+    lost, and the other one takes over when it leaves."""
+    other = dict(desk.env, XDG_RUNTIME_DIR=desk.dir + "/other", WAYLAND_DISPLAY=desk.dir + "/run/" + desk.env["WAYLAND_DISPLAY"])
+    os.makedirs(other["XDG_RUNTIME_DIR"], 0o700)
+    second = desk.start("second", [QELEM], other)
+    time.sleep(0.2)
+    desk.toggle()
+    subprocess.run([QELEM, "toggle"], env=other, check=True)
+    time.sleep(0.3)
+    desk.type("la ")
+    desk.wait_for(lambda: desk.read()["text"]["plain"] in ("ላ ", "la "), "the text, but got " + str(desk.read()), 1)
+    before = desk.read()["text"]["plain"]
+    desk.toggle()
+    time.sleep(1.3)
+    desk.type("la ")
+    if desk.name == "niri" and "26.04" in subprocess.run(["niri", "--version"], capture_output=True, text=True).stdout:
+        # A bug of this version: it sends the first one away and forgets the
+        # second. Typing still works, and switching again helps.
+        desk.expect("plain", before + "la ")
+        before += "la "
+        subprocess.run([QELEM, "toggle"], env=other, check=True)
+        time.sleep(0.1)
+        subprocess.run([QELEM, "toggle"], env=other, check=True)
+        time.sleep(0.3)
+        desk.type("la ")
+    desk.expect("plain", before + "ላ ")
+    second.terminate()
+    second.wait()
+    time.sleep(0.2)
+
+
+def ask(desk, command):
+    return subprocess.run([QELEM, command], env=desk.env, check=True, capture_output=True, text=True, timeout=5).stdout.strip()
+
+
+def commands(desk):
+    for command, state in (("on", "amharic"), ("on", "amharic"), ("off", "english"), ("off", "english"), ("toggle", "amharic")):
+        ask(desk, command)
+        assert ask(desk, "status") == state, f"{command} should lead to {state}"
+    time.sleep(0.15)
+    desk.type("la ")
+    desk.expect("plain", "ላ ")
+    ask(desk, "off")
+    second = subprocess.run([QELEM], env=desk.env, capture_output=True, text=True, timeout=5)
+    assert second.returncode == 1 and "already running" in second.stderr, second
+
+
+def sign(desk):
+    """It shows up when the language changes, near the bottom, and leaves."""
+    if desk.name == "hyprland":
+        which = {"HYPRLAND_INSTANCE_SIGNATURE": os.listdir(desk.dir + "/run/hypr")[0]}
+        shows = lambda: "qelem" in subprocess.run(["hyprctl", "layers"], env=desk.env | which, capture_output=True, text=True).stdout
+    else:
+        time.sleep(1.4)
+        # The lower half of the middle. A bar can push the sign up.
+        middle = int(desk.read()["places"]["area"][0])
+        place = (middle - 36, 400, 72, 400)
+        before = desk.picture(*place)
+        shows = lambda: desk.picture(*place) != before
+    time.sleep(1.4)
+    assert not shows(), "there is a sign without a reason"
+    for name in ("amharic", "english"):
+        desk.toggle()
+        time.sleep(0.25)
+        assert shows(), "no sign for " + name
+        folder = os.environ.get("PICTURES")
+        if folder and desk.name != "hyprland":
+            with open(f"{folder}/{desk.name}-{name}.bgrx", "wb") as file:
+                file.write(desk.picture(0, 0, 1280, 800))
+        time.sleep(1.2)
+        assert not shows(), "the sign stays"
+
+
+def tray(desk):
+    result = subprocess.run([sys.executable, HERE + "/tray.py"], env=desk.env, capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr[-600:]
+    seen = json.loads(result.stdout)
+    for name, on in (("start", False), ("clicked", True), ("chosen", False)):
+        icon = seen[name]
+        assert icon["ToolTip"][2] == ("Qelem: Amharic" if on else "Qelem: English"), icon
+        assert [row[1].get("label") for row in icon["rows"]] == ["Amharic", None, "Quit Qelem"], icon["rows"]
+        assert icon["rows"][0][1]["toggle-state"] == on, icon["rows"]
+        # Four dots lit take more ink than one.
+        assert all(right_size for _, _, right_size, _ in icon["IconPixmap"]) and len(icon["IconPixmap"]) == 2, icon["IconPixmap"]
+    ink = [seen[name]["IconPixmap"][1][3] for name in ("start", "clicked", "chosen")]
+    assert ink[0] == ink[2] and ink[1] > 2 * ink[0], ink
+
+
+def stops_cleanly(desk):
+    """Stopping finishes the letter and gives the keyboard back."""
+    desk.toggle()
+    desk.type("la s")
+    desk.expect("plain", "ላ ", "ስ")
+    if desk.qelem:
+        desk.qelem.terminate()
+        assert desk.qelem.wait(3) == 0, "it didn't stop by itself"
+    else:
+        ask(desk, "quit")
+        time.sleep(0.3)
+    desk.type("ok")
+    desk.expect("plain", "ላ ስok")
+    if desk.qelem:
+        desk.revive_qelem()
+
+
+def desktop_dies(desk):
+    """Qelem ends too, so the next one can start. It once hung on KDE."""
+    desk.toggle()
+    desk.type("l")
+    name = {"kwin": "kwin_wayland"}.get(desk.name)
+    if name:
+        subprocess.run(["pkill", "-KILL", "-x", name], check=True)
+        gone = lambda: subprocess.run(["pgrep", "-x", "qelem"], capture_output=True).returncode == 1
+    else:
+        desk.desktop.kill()
+        gone = lambda: desk.qelem.poll() is not None
+    desk.wait_for(gone, "Qelem to end", 3)
+    for log in glob.glob(desk.dir + "/*.log"):
+        assert "crashed" not in open(log, errors="replace").read(), "Qelem crashed"
+
+
+TESTS = [english, words, switching_finishes_the_letter, backspace, held_backspace, held_letter, filled_field_stays, quick_tabs,
+         letter_stays_behind, clicking_away, keys_while_the_focus_moves, password, shortcuts, instant_shortcuts, enter_after_letter, fast_typing, many_switches, killed, second_one_waits,
+         commands, sign, tray, stops_cleanly, desktop_dies]
+
+
+def main():
+    name, *wanted = sys.argv[1:]
+    failed = 0
+    desk = None
+    ran = []
+    try:
+        desk = Desk(name)
+        by_name = {test.__name__: test for test in TESTS}
+        for test in [by_name[name] for name in wanted] or TESTS:
+            if name in STARTS_QELEM and test is second_one_waits:
+                continue
+            # There Qelem is a part of IBus, and GNOME shows the language.
+            if name == "gnome" and test in (commands, sign, tray, stops_cleanly, desktop_dies):
+                continue
+            try:
+                if name == "kwin" and test is desktop_dies and stops_cleanly.__name__ in ran:
+                    # KDE doesn't start a keyboard again that stopped by itself.
+                    desk.close()
+                    desk = Desk(name)
+                ran.append(test.__name__)
+                desk.clear()
+                test(desk)
+                print("ok    " + test.__name__, flush=True)
+            except (AssertionError, TimeoutError) as error:
+                failed += 1
+                print(f"FAIL  {test.__name__}: {error}", flush=True)
+                # Start clean, so one failure doesn't cause the next.
+                desk.close()
+                desk = Desk(name)
+    except TimeoutError as error:
+        failed += 1
+        print(f"FAIL  {error}")
+    finally:
+        if os.environ.get("LOGS"):
+            for path in glob.glob(tempfile.gettempdir() + "/qelem-*/*.log"):
+                print("--", os.path.basename(path), open(path, errors="replace").read()[-2500:])
+        if desk:
+            desk.close()
+    print(f"{name}: {failed} failed", flush=True)
+    sys.exit(failed > 0)
+
+
+main()
