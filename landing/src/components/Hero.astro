@@ -15,7 +15,7 @@ import { links } from "../site";
 		</nav>
 	</header>
 
-	<!-- Where the diamonds draw the word. The plain one shows until they do. -->
+	<!-- Where the diamonds draw the word. The plain one shows only where they can't. -->
 	<div class="stage" aria-hidden="true"><span lang="am">ጥበብ</span></div>
 
 	<div class="foot">
@@ -65,7 +65,7 @@ import { links } from "../site";
 			box: () => ({ x: stage.offsetLeft, y: stage.offsetTop, w: stage.offsetWidth, h: stage.offsetHeight }),
 		}).catch(() => null),
 	]);
-	if (field) hero.classList.add("drawn");
+	if (!field) hero.classList.add("plain");
 
 	/** The word being typed. Right after a space that is the one before it. */
 	const lastWord = (text: string) => text.trimEnd().split(" ").at(-1) ?? "";
@@ -237,13 +237,10 @@ import { links } from "../site";
 		white-space: nowrap;
 	}
 
-	.drawn .stage span {
-		visibility: hidden;
-	}
-
-	/* The opening starts with Latin letters, which only the diamonds draw. */
-	:global([data-opening]) .stage span {
-		visibility: hidden;
+	@media (scripting: enabled) {
+		.hero:not(.plain) .stage span {
+			visibility: hidden;
+		}
 	}
 
 	.foot {
