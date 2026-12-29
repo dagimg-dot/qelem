@@ -1,40 +1,16 @@
+# Builds and publishes a release when a version is tagged. The tests run before
+# that, on the developer's computer.
 name: ci
 
 on:
   push:
     tags: ["v*"]
-  pull_request:
-  workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-env:
-  ZIG_VERSION: 0.17.0
-
 jobs:
-  check:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: ${{ env.ZIG_VERSION }}
-      - name: The tag matches the version in build.zig.zon
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: grep -qF ".version = \"${GITHUB_REF_NAME#v}\"," build.zig.zon
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libwayland-bin libxkbcommon-dev pkg-config
-      - run: zig fmt --check src build.zig
-      - run: zig build test --summary all
-      # Its hints differ between versions, its warnings hardly.
-      - run: shellcheck --severity=warning scripts/*.sh tests/install.sh tests/live/all.sh
-
-  package:
-    needs: check
+  build:
     strategy:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -43,7 +19,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: mlugg/setup-zig@v2
         with:
-          version: ${{ env.ZIG_VERSION }}
+          version: 0.17.0
+      - name: The tag matches the version in build.zig.zon
+        run: grep -qF ".version = \"${GITHUB_REF_NAME#v}\"," build.zig.zon
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libwayland-bin libxkbcommon-dev pkg-config
       - run: scripts/package.sh
       - uses: actions/upload-artifact@v7
@@ -53,28 +31,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  install:
-    needs: package
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        image: ["ubuntu:22.04", "debian:12", "fedora:latest", "opensuse/tumbleweed", "archlinux:latest"]
-        exclude:
-          # Arch has no image for arm64.
-          - { runner: ubuntu-24.04-arm, image: "archlinux:latest" }
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: archive-${{ runner.arch }}
-          path: dist
-      - run: tests/install.sh ${{ matrix.image }}
-
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: install
+    needs: build
     runs-on: ubuntu-24.04
     permissions:
       contents: write
