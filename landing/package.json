@@ -1,0 +1,16 @@
+{
+	"name": "qelem-landing",
+	"type": "module",
+	"private": true,
+	"scripts": {
+		"engine": "bun scripts/engine.ts",
+		"dev": "bun run engine && astro dev",
+		"build": "bun run engine && astro build",
+		"preview": "astro preview"
+	},
+	"dependencies": {
+		"@fontsource-variable/martian-mono": "^6.0.2",
+		"@fontsource-variable/saira": "^6.0.1",
+		"astro": "^7.5.5"
+	}
+}
