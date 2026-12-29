@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://tryqelem.netlify.app"><strong>Website</strong></a> ·
+  <a href="https://tryqelem.netlify.app/type-amharic-on-linux/">Guide</a> ·
   <a href="#typing">Typing</a> ·
   <a href="#install">Install</a> ·
   <a href="#set-it-up">Set it up</a> ·
