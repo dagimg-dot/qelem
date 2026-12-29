@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import Hero from "../components/Hero.astro";
 import Tray from "../components/Tray.astro";
 import Weave from "../components/Weave.astro";
 ---
@@ -7,6 +8,7 @@ import Weave from "../components/Weave.astro";
 <Base>
 	<Tray />
 	<main>
+		<Hero />
 		<Weave as="band" />
 	</main>
 </Base>

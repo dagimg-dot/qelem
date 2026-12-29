@@ -1,0 +1,336 @@
+---
+import Mark from "./Mark.astro";
+import { links } from "../site";
+---
+
+<section class="hero" id="top">
+	<canvas aria-hidden="true"></canvas>
+
+	<header>
+		<a class="brand" href="#top"><Mark size={30} /> Qelem</a>
+		<nav aria-label="Main">
+			<a href="#letters">Letters</a>
+			<a href="#install">Install</a>
+			<a href={links.repo}>GitHub</a>
+		</nav>
+	</header>
+
+	<!-- Where the diamonds draw the word. The plain one shows until they do. -->
+	<div class="stage" aria-hidden="true"><span lang="am">ጥበብ</span></div>
+
+	<div class="foot">
+		<div class="pitch">
+			<h1>Write Amharic the way it sounds.</h1>
+			<p>Qelem is an Amharic keyboard for Linux. It works in the apps you already use.</p>
+			<a class="button full" href="#install">Install Qelem</a>
+		</div>
+
+		<div class="try">
+			<label for="keys">Type here with English letters</label>
+			<input
+				id="keys"
+				type="text"
+				placeholder="Tbeb"
+				maxlength="400"
+				autocomplete="off"
+				autocapitalize="none"
+				autocorrect="off"
+				spellcheck="false"
+				enterkeyhint="done"
+			/>
+			<div class="result">
+				<output for="keys" lang="am">ጥበብ</output>
+				<button class="button line" type="button">Copy</button>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	import { engine } from "../lib/engine";
+	import { Field } from "../lib/field";
+	import { isOn, onChange, setOn } from "../lib/power";
+
+	const hero = document.querySelector<HTMLElement>(".hero")!;
+	const canvas = hero.querySelector("canvas")!;
+	const stage = hero.querySelector<HTMLElement>(".stage")!;
+	const input = hero.querySelector("input")!;
+	const output = hero.querySelector("output")!;
+	const copy = hero.querySelector<HTMLButtonElement>(".result button")!;
+	const EXAMPLE = "Tbeb";
+
+	const [type, field] = await Promise.all([
+		engine(),
+		Field.create(canvas, {
+			box: () => ({ x: stage.offsetLeft, y: stage.offsetTop, w: stage.offsetWidth, h: stage.offsetHeight }),
+		}).catch(() => null),
+	]);
+	if (field) hero.classList.add("drawn");
+
+	/** The word being typed. Right after a space that is the one before it. */
+	const lastWord = (text: string) => text.trimEnd().split(" ").at(-1) ?? "";
+
+	/** Shows what `keys` type. `open` says whether the last letter still waits for a key. */
+	function show(keys: string, open: boolean) {
+		const typed = isOn() ? type(keys) : { done: keys, pending: "", text: keys };
+		output.textContent = typed.text;
+		output.lang = isOn() ? "am" : "en";
+
+		const word = lastWord(typed.text);
+		const pending = open && typed.text.endsWith(typed.pending) ? typed.pending : "";
+		field?.show(word.slice(0, word.length - pending.length), pending);
+	}
+
+	const refresh = () => show(input.value || EXAMPLE, input.value !== "" && document.activeElement === input);
+
+	/*
+	 * The first visit opens with the keyboard off: `Tbeb` in ink. Then it is switched on, and
+	 * the same keys come out as ጥበብ. Base.astro turns it off before the first frame.
+	 */
+	let opening = document.documentElement.hasAttribute("data-opening");
+	const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+	function endOpening() {
+		opening = false;
+		document.documentElement.removeAttribute("data-opening");
+	}
+
+	async function open() {
+		show(EXAMPLE, false);
+		await sleep(900);
+		if (!opening) return;
+		setOn(true, document.querySelector(".tray"));
+
+		for (let n = 1; n <= EXAMPLE.length; n++) {
+			await sleep(n === 1 ? 420 : 190);
+			if (!opening) return;
+			show(EXAMPLE.slice(0, n), true);
+			field?.ring();
+		}
+		await sleep(420);
+		if (!opening) return;
+		endOpening();
+		refresh();
+	}
+
+	/** The visitor is faster than the opening. */
+	function skipOpening() {
+		if (!opening) return;
+		endOpening();
+		setOn(true);
+		refresh();
+	}
+
+	onChange(() => {
+		if (opening) return isOn() ? show(EXAMPLE[0], true) : undefined;
+		refresh();
+		field?.ring();
+	});
+	document.querySelector(".tray")?.addEventListener("click", () => opening && endOpening(), { capture: true });
+
+	input.addEventListener("input", () => {
+		skipOpening();
+		refresh();
+		field?.ring();
+	});
+	input.addEventListener("focus", () => {
+		skipOpening();
+		refresh();
+	});
+	input.addEventListener("blur", refresh);
+
+	// Typing anywhere goes to the field, as long as it is on screen.
+	let inView = true;
+	new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.5 }).observe(hero);
+	addEventListener("keydown", (event) => {
+		if (!inView || event.key.length !== 1 || event.key === " ") return;
+		if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+		if ((event.target as Element).closest("input, textarea, select, [contenteditable]")) return;
+		input.focus({ preventScroll: true });
+	});
+
+	hero.addEventListener("pointermove", (event) => {
+		if (event.pointerType !== "mouse") return;
+		const box = canvas.getBoundingClientRect();
+		field?.point({ x: event.clientX - box.left, y: event.clientY - box.top });
+	});
+	hero.addEventListener("pointerleave", () => field?.point(null));
+
+	copy.addEventListener("click", async () => {
+		try {
+			await navigator.clipboard.writeText(output.textContent ?? "");
+			copy.textContent = "Copied";
+		} catch {
+			copy.textContent = "Can't copy here";
+		}
+		setTimeout(() => (copy.textContent = "Copy"), 1600);
+	});
+
+	if (opening) open();
+	else refresh();
+</script>
+
+<style>
+	.hero {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-height: max(100dvh, 640px);
+		max-height: 1300px;
+		isolation: isolate;
+	}
+
+	canvas {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		width: 100%;
+		height: 100%;
+		font-family: var(--type);
+		/* Clears the ground behind the text at the bottom and the links at the top. */
+		mask-image: linear-gradient(to bottom, transparent 0, #000 110px, #000 calc(100% - 350px), transparent calc(100% - 280px));
+	}
+
+	header {
+		display: flex;
+		align-items: center;
+		gap: 40px;
+		height: 80px;
+		padding-inline: var(--gutter);
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		font-size: 24px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	nav {
+		display: flex;
+		gap: 28px;
+	}
+
+	nav a {
+		padding-block: 10px;
+		text-decoration: none;
+	}
+
+	nav a:hover {
+		text-decoration: underline;
+	}
+
+	.stage {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		min-height: 0;
+		margin: 8px var(--gutter) 24px;
+		overflow: hidden;
+	}
+
+	.stage span {
+		font-size: min(34vw, 50vh);
+		line-height: 1;
+		white-space: nowrap;
+	}
+
+	.drawn .stage span {
+		visibility: hidden;
+	}
+
+	/* The opening starts with Latin letters, which only the diamonds draw. */
+	:global([data-opening]) .stage span {
+		visibility: hidden;
+	}
+
+	.foot {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+		align-items: end;
+		gap: 32px clamp(32px, 7vw, 120px);
+		padding: 0 var(--gutter) clamp(28px, 4vh, 48px);
+	}
+
+	h1 {
+		font-size: clamp(34px, 4.3vw, 68px);
+		line-height: 1.04;
+		letter-spacing: -0.025em;
+	}
+
+	.pitch p {
+		max-width: 42ch;
+		margin: 14px 0 22px;
+		font-size: clamp(17px, 1.35vw, 20px);
+	}
+
+	label {
+		display: block;
+		margin-bottom: 8px;
+		font-weight: 560;
+	}
+
+	input {
+		width: 100%;
+		height: 60px;
+		padding: 0 18px;
+		border: 0;
+		border-radius: var(--radius);
+		background: var(--ink);
+		color: var(--ground);
+		caret-color: var(--ground);
+		font-size: 24px;
+		font-weight: 500;
+	}
+
+	input::placeholder {
+		color: var(--ground);
+		opacity: 1;
+		font-weight: 400;
+	}
+
+	.result {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		min-height: 52px;
+		margin-top: 10px;
+	}
+
+	output {
+		min-width: 0;
+		overflow: hidden;
+		/* The end of a long line is what was just typed. */
+		display: flex;
+		justify-content: flex-end;
+		max-width: 100%;
+		font-size: 26px;
+		white-space: pre;
+	}
+
+	@media (max-width: 860px) {
+		header {
+			height: 76px;
+		}
+
+		nav {
+			display: none;
+		}
+
+		.foot {
+			grid-template-columns: 1fr;
+			gap: 24px;
+		}
+
+		.try {
+			order: -1;
+		}
+
+		canvas {
+			mask-image: linear-gradient(to bottom, transparent 0, #000 100px, #000 calc(100% - 480px), transparent calc(100% - 400px));
+		}
+	}
+</style>
