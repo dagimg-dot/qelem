@@ -10,6 +10,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/dagimg-dot/qelem/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/dagimg-dot/qelem?style=flat-square&color=D43A1E&label=release"></a>
+  <a href="https://github.com/dagimg-dot/qelem/releases"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/dagimg-dot/qelem/total?style=flat-square&logo=github&label=downloads&color=D43A1E"></a>
+  <a href="https://github.com/dagimg-dot/qelem/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/dagimg-dot/qelem/ci.yml?event=push&style=flat-square&label=ci"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-555?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://tryqelem.netlify.app"><strong>Website</strong></a> ·
   <a href="#typing">Typing</a> ·
   <a href="#install">Install</a> ·
   <a href="#set-it-up">Set it up</a> ·
