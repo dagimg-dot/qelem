@@ -1,5 +1,6 @@
 ---
-import { desktops, links } from "../site";
+import Code from "./Code.astro";
+import { desktops, guide, links } from "../site";
 ---
 
 <section class="section install" id="install">
@@ -31,14 +32,7 @@ import { desktops, links } from "../site";
 							<b aria-hidden="true">{n + 1}</b>
 							<div>
 								<p>{text}</p>
-								{code && (
-									<div class="code">
-										<pre><code>{code}</code></pre>
-										<button class="copy" type="button" data-copy={code}>
-											Copy
-										</button>
-									</div>
-								)}
+								{code && <Code text={code} />}
 							</div>
 						</li>
 					))}
@@ -49,7 +43,7 @@ import { desktops, links } from "../site";
 		<p class="note">
 			On Wayland, old X11 apps get plain English. You can also <a href={links.build}
 				>build it yourself</a
-			>.
+			>, or read <a href={guide.path}>how to type Amharic on Linux</a>.
 		</p>
 	</div>
 </section>
@@ -76,18 +70,6 @@ import { desktops, links } from "../site";
 			const next = tabs[(to + tabs.length) % tabs.length];
 			choose(next);
 			next.focus();
-		});
-	}
-
-	for (const button of root.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
-		button.addEventListener("click", async () => {
-			try {
-				await navigator.clipboard.writeText(button.dataset.copy!);
-				button.textContent = "Copied";
-			} catch {
-				button.textContent = "Can't copy here";
-			}
-			setTimeout(() => (button.textContent = "Copy"), 1600);
 		});
 	}
 </script>
@@ -158,47 +140,6 @@ import { desktops, links } from "../site";
 		line-height: 1.35;
 	}
 
-	.code {
-		display: flex;
-		align-items: flex-start;
-		max-width: 1140px;
-		margin-top: 16px;
-		border-radius: var(--radius);
-		background: var(--well);
-	}
-
-	pre {
-		flex: 1;
-		min-width: 0;
-		padding: 18px 20px;
-		font-size: 15px;
-		line-height: 1.7;
-		/* A long command wraps, so none of it hides behind a scrollbar. */
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-
-	pre code {
-		font-size: inherit;
-	}
-
-	.copy {
-		flex: none;
-		min-width: 84px;
-		min-height: 44px;
-		margin: 8px;
-		padding: 0 14px;
-		border-radius: 8px;
-		background: var(--ink);
-		color: var(--ground);
-		font-size: 16px;
-		font-weight: 560;
-	}
-
-	.copy:active {
-		transform: translateY(1px);
-	}
-
 	.note {
 		max-width: 60ch;
 		margin-top: 48px;
@@ -209,12 +150,8 @@ import { desktops, links } from "../site";
 			grid-template-columns: 36px minmax(0, 1fr);
 		}
 
-		.code {
+		li :global(.code) {
 			margin-left: -36px;
-		}
-
-		pre {
-			font-size: 13px;
 		}
 	}
 </style>

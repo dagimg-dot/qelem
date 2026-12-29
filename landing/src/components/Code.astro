@@ -1,0 +1,75 @@
+---
+interface Props {
+	text: string;
+}
+
+const { text } = Astro.props;
+---
+
+<div class="code">
+	<pre><code>{text}</code></pre>
+	<button class="copy" type="button" data-copy={text}>Copy</button>
+</div>
+
+<script>
+	for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+		button.addEventListener("click", async () => {
+			try {
+				await navigator.clipboard.writeText(button.dataset.copy!);
+				button.textContent = "Copied";
+			} catch {
+				button.textContent = "Can't copy here";
+			}
+			setTimeout(() => (button.textContent = "Copy"), 1600);
+		});
+	}
+</script>
+
+<style>
+	.code {
+		display: flex;
+		align-items: flex-start;
+		max-width: 1140px;
+		margin-top: 16px;
+		border-radius: var(--radius);
+		background: var(--well);
+	}
+
+	pre {
+		flex: 1;
+		min-width: 0;
+		padding: 18px 20px;
+		font-size: 15px;
+		line-height: 1.7;
+		/* A long command wraps, so none of it hides behind a scrollbar. */
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	pre code {
+		font-size: inherit;
+	}
+
+	.copy {
+		flex: none;
+		min-width: 84px;
+		min-height: 44px;
+		margin: 8px;
+		padding: 0 14px;
+		border-radius: 8px;
+		background: var(--ink);
+		color: var(--ground);
+		font-size: 16px;
+		font-weight: 560;
+	}
+
+	.copy:active {
+		transform: translateY(1px);
+	}
+
+	@media (max-width: 720px) {
+		pre {
+			font-size: 13px;
+		}
+	}
+</style>

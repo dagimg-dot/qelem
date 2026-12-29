@@ -6,9 +6,12 @@ import { meta } from "../site";
 
 interface Props {
 	title?: string;
+	description?: string;
+	/** What the page is about, for search engines: https://schema.org */
+	data: object;
 }
 
-const { title = meta.title } = Astro.props;
+const { title = meta.title, description = meta.description, data } = Astro.props;
 const address = (path: string) => (Astro.site ? new URL(path, Astro.site).href : undefined);
 ---
 
@@ -18,7 +21,7 @@ const address = (path: string) => (Astro.site ? new URL(path, Astro.site).href :
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
-		<meta name="description" content={meta.description} />
+		<meta name="description" content={description} />
 		{Astro.site && <link rel="canonical" href={address(Astro.url.pathname)} />}
 		<meta name="theme-color" content="#d43a1e" />
 
@@ -52,12 +55,13 @@ const address = (path: string) => (Astro.site ? new URL(path, Astro.site).href :
 		<Font cssVariable="--font-saira" preload />
 		<Font cssVariable="--font-martian" />
 		<link rel="preload" href="/qelem.wasm" as="fetch" crossorigin />
+		<script is:inline type="application/ld+json" set:html={JSON.stringify({ "@context": "https://schema.org", ...data })} />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content={meta.name} />
 		<meta property="og:title" content={title} />
-		<meta property="og:description" content={meta.description} />
+		<meta property="og:description" content={description} />
 		{
 			Astro.site && (
 				<>

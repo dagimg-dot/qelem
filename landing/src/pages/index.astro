@@ -9,9 +9,27 @@ import Power from "../components/Power.astro";
 import Rules from "../components/Rules.astro";
 import Tray from "../components/Tray.astro";
 import Weave from "../components/Weave.astro";
+import { links, meta } from "../site";
+
+const data = {
+	"@type": "SoftwareApplication",
+	name: meta.name,
+	alternateName: "ቀለም",
+	description: meta.description,
+	url: Astro.site,
+	image: new URL(meta.ogImage, Astro.site),
+	applicationCategory: "UtilitiesApplication",
+	operatingSystem: "Linux",
+	inLanguage: ["am", "en"],
+	downloadUrl: `${links.repo}/releases/latest`,
+	license: links.license,
+	isAccessibleForFree: true,
+	offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+	sameAs: links.repo,
+};
 ---
 
-<Base>
+<Base data={data}>
 	<Tray />
 	<main>
 		<Hero />

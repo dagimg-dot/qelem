@@ -1,0 +1,274 @@
+---
+import Base from "../layouts/Base.astro";
+import Code from "../components/Code.astro";
+import Footer from "../components/Footer.astro";
+import Mark from "../components/Mark.astro";
+import { type } from "../lib/build-engine";
+import { questions } from "../questions";
+import { desktops, guide, installCmd, links } from "../site";
+
+const forms = ["le", "lu", "li", "la", "lE", "l", "lo", "lua"];
+
+const capitals = ["t", "T", "c", "C", "n", "N", "s", "S", "p", "P", "z", "Z"];
+
+const words = ["selam", "ameseginalehu", "ityoPya", "ssra", "mel'ak", "new.", "`2018"];
+
+const others = [
+	{
+		name: "The Amharic layout that comes with Linux",
+		how: "One key for each letter, and vowels before the letter.",
+		pick: "Good if you want nothing extra installed and know where the letters are.",
+	},
+	{
+		name: "m17n's SERA keyboard, in IBus or Fcitx5",
+		how: "By sound, like Qelem. Qelem's spelling is based on it.",
+		pick: "Good if you already use IBus or Fcitx5 for another language.",
+	},
+	{
+		name: "Keyman",
+		how: "By sound. Ready to install on Debian, Ubuntu and Wasta Linux.",
+		pick: "Good if you also write Tigrinya, Ge'ez or another language, or use Keyman on Windows.",
+	},
+];
+
+const data = {
+	"@type": "FAQPage",
+	name: "How to type Amharic on Linux",
+	description: guide.description,
+	url: new URL(guide.path, Astro.site),
+	inLanguage: "en",
+	mainEntity: questions.map(({ ask, answer }) => ({
+		"@type": "Question",
+		name: ask,
+		acceptedAnswer: { "@type": "Answer", text: answer },
+	})),
+};
+---
+
+<Base title={guide.title} description={guide.description} data={data}>
+	<header class="wrap">
+		<a class="brand" href="/"><Mark size={30} /> Qelem</a>
+	</header>
+
+	<main class="wrap">
+		<h1>How to type Amharic on Linux</h1>
+		<p class="lead">
+			Install Qelem, a free Amharic keyboard, and type the sound of each letter on your English keyboard:{" "}
+			<kbd>selam</kbd> becomes <span lang="am">{type("selam").text}</span>. It runs on Ubuntu, Fedora, Debian, Arch and
+			openSUSE.
+		</p>
+		<Code text={installCmd} />
+
+		<h2>Set up your desktop</h2>
+		<p>What is left to do depends on your desktop.</p>
+		{
+			desktops.map(({ id, name, also, steps }) => (
+				<section id={id}>
+					<h3>
+						{name}
+						{also && <small>{also}</small>}
+					</h3>
+					<ol>
+						{steps
+							.filter(({ code }, i) => i > 0 || code !== installCmd)
+							.map(({ text, code }) => (
+								<li>
+									{text}
+									{code && <Code text={code} />}
+								</li>
+							))}
+					</ol>
+				</section>
+			))
+		}
+		<p>If Amharic doesn't work afterwards, run <code>qelem diagnose</code>. It finds the reason and says how to fix it.</p>
+
+		<h2>Spell the letters</h2>
+		<p>Press a consonant, then its vowel. These are all the forms of <span lang="am">ል</span>:</p>
+		<ul class="letters">
+			{forms.map((keys) => <li><b lang="am">{type(keys).text}</b><kbd>{keys}</kbd></li>)}
+		</ul>
+		<p>Capital letters are different sounds:</p>
+		<ul class="letters">
+			{
+				capitals.map((keys) => (
+					<li><b lang="am">{type(keys).text}</b><kbd>{keys}</kbd></li>
+				))
+			}
+		</ul>
+		<p>And in words. A doubled letter gives its twin, an apostrophe keeps two letters apart, and a backtick makes Ge'ez numbers.</p>
+		<ul class="letters words">
+			{words.map((keys) => <li><b lang="am">{type(keys).text}</b><kbd>{keys}</kbd></li>)}
+		</ul>
+
+		<h2>Other ways to type Amharic</h2>
+		<div class="table">
+			<table>
+				<thead><tr><th>Keyboard</th><th>How it types</th><th>When to pick it</th></tr></thead>
+				<tbody>
+					{others.map(({ name, how, pick }) => <tr><th scope="row">{name}</th><td>{how}</td><td>{pick}</td></tr>)}
+				</tbody>
+			</table>
+		</div>
+
+		<h2>Questions</h2>
+		{
+			questions.map(({ ask, answer }) => (
+				<section>
+					<h3>{ask}</h3>
+					<p>{answer}</p>
+				</section>
+			))
+		}
+		<p>Something else? <a href={links.issues}>Ask on GitHub</a>.</p>
+	</main>
+	<Footer />
+</Base>
+
+<style>
+	header {
+		display: flex;
+		align-items: center;
+		height: 80px;
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		font-size: 24px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	main {
+		padding-block: clamp(32px, 5vw, 80px);
+	}
+
+	h1 {
+		max-width: 16ch;
+		font-size: clamp(44px, 7vw, 104px);
+		line-height: 1;
+		letter-spacing: -0.03em;
+	}
+
+	h2 {
+		margin-top: clamp(72px, 9vw, 128px);
+		font-size: clamp(34px, 4vw, 60px);
+	}
+
+	h3 {
+		font-size: clamp(22px, 2vw, 28px);
+		line-height: 1.25;
+	}
+
+	small {
+		display: block;
+		font-size: 18px;
+		font-weight: 430;
+	}
+
+	p {
+		max-width: 62ch;
+		margin-top: 20px;
+	}
+
+	section {
+		max-width: 1140px;
+		margin-top: 40px;
+	}
+
+	section p {
+		margin-top: 8px;
+	}
+
+	main > :global(.code) {
+		margin-top: 32px;
+	}
+
+	ol {
+		margin-top: 8px;
+		padding-left: 1.4em;
+		list-style: decimal;
+	}
+
+	li + li {
+		margin-top: 12px;
+	}
+
+	kbd {
+		font-family: var(--mono);
+		font-size: 0.82em;
+	}
+
+	.letters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 20px clamp(24px, 3vw, 48px);
+		margin-top: 20px;
+	}
+
+	.letters li {
+		margin: 0;
+	}
+
+	.letters b {
+		display: block;
+		font-size: clamp(44px, 5vw, 76px);
+		font-weight: 400;
+	}
+
+	.words b {
+		font-size: clamp(32px, 3.4vw, 52px);
+	}
+
+	.table {
+		max-width: 1140px;
+		margin-top: 28px;
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	th,
+	td {
+		padding: 16px 24px 16px 0;
+		border-bottom: 1px solid var(--line);
+		text-align: left;
+		vertical-align: top;
+	}
+
+	th {
+		font-weight: 560;
+	}
+
+	tbody th {
+		width: 32%;
+	}
+
+	@media (max-width: 720px) {
+		thead {
+			display: none;
+		}
+
+		tr,
+		tbody th,
+		td {
+			display: block;
+			width: auto;
+		}
+
+		tr {
+			padding-block: 16px;
+			border-bottom: 1px solid var(--line);
+		}
+
+		tbody th,
+		td {
+			padding: 4px 0;
+			border: 0;
+		}
+	}
+</style>

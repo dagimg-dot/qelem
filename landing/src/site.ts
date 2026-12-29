@@ -7,11 +7,18 @@ export const links = {
 
 export const meta = {
 	name: "Qelem",
-	title: "Qelem · Amharic keyboard for Linux",
+	title: "Amharic keyboard for Linux · Qelem",
 	description:
-		"Type Tbeb, get ጥበብ. Qelem is a free Amharic keyboard for Linux that works on KDE Plasma, GNOME, Hyprland, Sway, niri and more.",
+		"Type selam, get ሰላም. Qelem is a free Amharic keyboard for Linux: Ubuntu, Fedora, Debian and Arch, on GNOME, KDE Plasma, Hyprland, Sway, niri and X11.",
 	ogImage: "/og.png",
 	ogImageAlt: "ጥበብ drawn in white diamonds on red. Qelem, an Amharic keyboard for Linux.",
+};
+
+export const guide = {
+	path: "/type-amharic-on-linux/",
+	title: "How to type Amharic on Linux · Qelem",
+	description:
+		"Type Amharic on Ubuntu, Fedora, Debian or Arch with an English keyboard. Setup for GNOME, KDE Plasma, Hyprland, Sway, niri and X11, and how it compares to IBus and Keyman.",
 };
 
 export const installCmd =
@@ -25,6 +32,8 @@ interface Step {
 export interface Desktop {
 	id: string;
 	name: string;
+	/** What people who don't know their desktop's name look for. */
+	also?: string;
 	steps: Step[];
 }
 
@@ -45,6 +54,7 @@ export const desktops: Desktop[] = [
 	{
 		id: "gnome",
 		name: "GNOME",
+		also: "Used by Ubuntu and Fedora Workstation",
 		steps: [
 			install,
 			{ text: "Log out and back in." },
@@ -111,6 +121,7 @@ export const desktops: Desktop[] = [
 	{
 		id: "x11",
 		name: "X11",
+		also: "Xfce, MATE, i3 and others",
 		steps: [
 			{ text: "Install the ibus package. It brings keyboards to apps on X11." },
 			install,
