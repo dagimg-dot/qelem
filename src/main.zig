@@ -14,6 +14,7 @@ const usage =
     \\qelem diagnose    finds out why Amharic doesn't work
     \\qelem type        turns the keys on standard input into Amharic
     \\qelem ibus        runs the keyboard for IBus, which starts this by itself
+    \\qelem version     says which version this is
     \\qelem help        shows this
     \\
 ;
@@ -55,7 +56,7 @@ fn crash(message: []const u8, address: ?usize) noreturn {
     std.c._exit(134);
 }
 
-const Command = enum { toggle, on, off, status, quit, diagnose, type, ibus, help, @"--help", @"-h" };
+const Command = enum { toggle, on, off, status, quit, diagnose, type, ibus, version, @"--version", help, @"--help", @"-h" };
 
 pub fn main(init: std.process.Init) !void {
     var args = init.minimal.args.iterate();
@@ -70,6 +71,7 @@ pub fn main(init: std.process.Init) !void {
             if (command == .status) try std.Io.File.stdout().writeStreamingAll(init.io, if (state == .off) "english\n" else "amharic\n");
         },
         .diagnose => try diagnose(init),
+        .version, .@"--version" => try std.Io.File.stdout().writeStreamingAll(init.io, "qelem " ++ about.version ++ "\n"),
         .help, .@"--help", .@"-h" => try help(init),
         .ibus => desktop.runIBus() catch |err| fail(explain(err)),
         .type => try typeLines(init.io),

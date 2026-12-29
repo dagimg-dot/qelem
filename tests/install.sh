@@ -22,6 +22,7 @@ for image in "$@"; do
 		# Twice, because the second time is an update.
 		sh /scripts/install.sh
 		sh /scripts/install.sh 2>/dev/null
+		test "qelem $(ls /dist | sed -n "s/^qelem-\(.*\)-linux-$(uname -m)\.tar\.gz$/\1/p")" = "$(qelem version)"
 		test "$(echo "selam new." | qelem type)" = "ሰላም ነው።"
 		grep -q "^ExecStart=/usr/local/bin/qelem$" /usr/local/lib/systemd/user/qelem.service
 		grep -q "<exec>/usr/local/bin/qelem ibus</exec>" /usr/share/ibus/component/qelem.xml
