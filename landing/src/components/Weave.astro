@@ -1,0 +1,47 @@
+---
+/** Tibeb in the display's diamonds. `band` is a border across the page, `corner` fills the space beside a heading. */
+interface Props {
+	as: "band" | "corner";
+}
+---
+
+<canvas class:list={["weave", Astro.props.as]} aria-hidden="true"></canvas>
+
+<script>
+	import { Field } from "../lib/field";
+
+	for (const canvas of document.querySelectorAll<HTMLCanvasElement>(".weave")) {
+		// Without WebGL the space simply stays empty.
+		Field.create(canvas, {}).catch(() => null);
+	}
+</script>
+
+<style>
+	.weave {
+		display: block;
+		width: 100%;
+		pointer-events: none;
+	}
+
+	.band {
+		height: clamp(156px, 23vw, 338px);
+		mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+	}
+
+	.corner {
+		position: absolute;
+		top: 0;
+		right: 0;
+		z-index: -1;
+		width: 58%;
+		height: clamp(260px, 30vw, 480px);
+		mask-image: linear-gradient(to right, transparent 8%, #000 60%), linear-gradient(to bottom, transparent, #000 25%, #000 60%, transparent);
+		mask-composite: intersect;
+	}
+
+	@media (max-width: 860px) {
+		.corner {
+			display: none;
+		}
+	}
+</style>
