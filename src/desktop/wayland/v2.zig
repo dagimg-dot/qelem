@@ -91,6 +91,11 @@ pub fn isAway(v2: *const V2) bool {
     return v2.phase == .off;
 }
 
+/// Whether another program has the keyboard.
+pub fn isBlocked(v2: *const V2) bool {
+    return v2.on and v2.retry_at != null;
+}
+
 /// Runs after everything the compositor had to say. Letting go only here means
 /// that going from one text field to the next keeps the keyboard.
 pub fn update(v2: *V2, now: i64) void {

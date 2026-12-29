@@ -178,6 +178,15 @@ fn setProperty(ibus: *IBus, body: *dbus.Reader) void {
     ibus.session.focus(secret);
 }
 
+/// Whether there is an IBus to talk to.
+pub fn isRunning() bool {
+    var address_buf: [4096]u8 = undefined;
+    var connection: dbus.Connection = undefined;
+    connection.open(findAddress(&address_buf) orelse return false) catch return false;
+    connection.close();
+    return true;
+}
+
 /// IBus writes its address to a file named after the machine and the screen.
 fn findAddress(buf: []u8) ?[]const u8 {
     if (std.c.getenv("IBUS_ADDRESS")) |address| return std.mem.span(address);

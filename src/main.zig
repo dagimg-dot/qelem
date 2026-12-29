@@ -11,6 +11,7 @@ const usage =
     \\qelem off         switches to English
     \\qelem status      says "amharic" or "english"
     \\qelem quit        stops the keyboard
+    \\qelem diagnose    finds out why Amharic doesn't work
     \\qelem type        turns the keys on standard input into Amharic
     \\qelem ibus        runs the keyboard for IBus, which starts this by itself
     \\qelem help        shows this
@@ -54,7 +55,7 @@ fn crash(message: []const u8, address: ?usize) noreturn {
     std.c._exit(134);
 }
 
-const Command = enum { toggle, on, off, status, quit, type, ibus, help, @"--help", @"-h" };
+const Command = enum { toggle, on, off, status, quit, diagnose, type, ibus, help, @"--help", @"-h" };
 
 pub fn main(init: std.process.Init) !void {
     var args = init.minimal.args.iterate();
@@ -65,9 +66,10 @@ pub fn main(init: std.process.Init) !void {
 
     switch (std.meta.stringToEnum(Command, word) orelse fail(usage)) {
         inline .toggle, .on, .off, .status, .quit => |command| {
-            const on = desktop.Control.ask(@field(desktop.Control.Command, @tagName(command))) catch |err| fail(explain(err));
-            if (command == .status) try std.Io.File.stdout().writeStreamingAll(init.io, if (on) "amharic\n" else "english\n");
+            const state = desktop.Control.ask(@field(desktop.Control.Command, @tagName(command))) catch |err| fail(explain(err));
+            if (command == .status) try std.Io.File.stdout().writeStreamingAll(init.io, if (state == .off) "english\n" else "amharic\n");
         },
+        .diagnose => try diagnose(init),
         .help, .@"--help", .@"-h" => try help(init),
         .ibus => desktop.runIBus() catch |err| fail(explain(err)),
         .type => try typeLines(init.io),
@@ -80,6 +82,16 @@ fn help(init: std.process.Init) !void {
     try showBanner(&out.interface, hasColours(init));
     try out.interface.writeAll(usage);
     try out.interface.flush();
+}
+
+fn diagnose(init: std.process.Init) !void {
+    var buf: [4096]u8 = undefined;
+    var out = std.Io.File.stdout().writerStreaming(init.io, &buf);
+    const colours = hasColours(init);
+    try showBanner(&out.interface, colours);
+    const problems = try desktop.diagnose.run(init, &out.interface, colours);
+    try out.interface.flush();
+    if (problems > 0) std.process.exit(1);
 }
 
 fn hasColours(init: std.process.Init) bool {

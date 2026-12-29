@@ -1,11 +1,11 @@
 #!/bin/sh
 # Installs Qelem from a GitHub release on Linux (x86_64, arm64), or updates it.
 #
-#   curl -fsSL https://raw.githubusercontent.com/dagimg-dot/qelem/main/scripts/install.sh | sh
+#   curl -fsSL https://tryqelem.netlify.app/install.sh | sh
 #
 # To remove it again:
 #
-#   curl -fsSL https://raw.githubusercontent.com/dagimg-dot/qelem/main/scripts/install.sh | sh -s -- --uninstall
+#   curl -fsSL https://tryqelem.netlify.app/install.sh | sh -s -- --uninstall
 #
 # QELEM_VERSION picks a release such as 0.1.0 (default: the latest).
 # QELEM_SOURCE picks another place to download from. The tests use it.
@@ -179,6 +179,7 @@ main() {
 	download
 	place
 	next_steps
+	say "If something doesn't work, run: qelem diagnose"
 }
 
 main "$@"

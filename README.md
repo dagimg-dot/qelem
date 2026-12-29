@@ -55,13 +55,13 @@ There is no timer: a letter waits for its vowel as long as you do. Password fiel
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dagimg-dot/qelem/main/scripts/install.sh | sh
+curl -fsSL https://tryqelem.netlify.app/install.sh | sh
 ```
 
 It works on any distribution with glibc, on x86_64 and arm64. Run it again to update. To remove Qelem:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dagimg-dot/qelem/main/scripts/install.sh | sh -s -- --uninstall
+curl -fsSL https://tryqelem.netlify.app/install.sh | sh -s -- --uninstall
 ```
 
 ## Set it up
@@ -92,6 +92,7 @@ Log out and in. Add Qelem in Settings › Keyboard › Input Sources, and switch
 | `qelem on`, `qelem off` | Switches to Amharic, or to English |
 | `qelem status` | Prints `amharic` or `english` |
 | `qelem quit` | Stops the keyboard |
+| `qelem diagnose` | Finds out why Amharic doesn't work, and says how to fix it |
 | `qelem type` | Turns the keys on standard input into Amharic |
 
 The tray icon shows four dots (።) in Amharic and one in English. Click it to switch. On GNOME, the top bar shows the language and `Super+Space` takes the place of these commands.

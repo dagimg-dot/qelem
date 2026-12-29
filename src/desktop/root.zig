@@ -6,6 +6,7 @@ const ibus = @import("ibus/root.zig");
 const wayland = @import("wayland/root.zig");
 
 pub const Control = @import("Control.zig");
+pub const diagnose = @import("diagnose.zig");
 
 pub const Error = Control.Error || wayland.Error || ibus.Error;
 
@@ -22,5 +23,6 @@ pub fn runIBus() Error!noreturn {
 test {
     _ = ibus;
     _ = wayland;
+    _ = diagnose;
     _ = @import("sign/root.zig");
 }

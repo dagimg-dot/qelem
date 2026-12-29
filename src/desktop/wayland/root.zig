@@ -57,6 +57,31 @@ pub fn run(control: Control) Error!void {
     return serve(display, control, &input_method);
 }
 
+/// What `qelem diagnose` wants to know about the compositor.
+pub const Look = struct {
+    /// Its program.
+    program: []const u8,
+    family: compositor.Family,
+    /// Whether every program may be the keyboard.
+    takes_keyboards: bool,
+};
+
+pub fn look(arena: std.mem.Allocator) Error!Look {
+    const display = wl.wl_display_connect(null) orelse return error.NoWayland;
+    defer wl.wl_display_disconnect(display);
+
+    var found: Found = .{};
+    wl.listen(wl.registry.get(display), &registry_listener, &found);
+    if (wl.wl_display_roundtrip(display) < 0) return error.Disconnected;
+
+    var buf: [16]u8 = undefined;
+    return .{
+        .program = arena.dupe(u8, compositor.program(display, &buf) orelse "") catch "",
+        .family = compositor.family(display),
+        .takes_keyboards = found.input_methods != null and found.virtual_keyboards != null,
+    };
+}
+
 /// How long stopping may take. The user may be holding a key.
 const patience_ms = 1000;
 
@@ -77,7 +102,7 @@ fn serve(display: *wl.Display, control: Control, input_method: anytype) Error!vo
 
         // First the keys that came before it.
         input_method.keyboard.flush();
-        const wish = control.read(input_method.on);
+        const wish = control.read(if (!input_method.on) .off else if (input_method.isBlocked()) .blocked else .on);
         if (stop_by == null and (wish.quit or stopping)) stop_by = now + patience_ms;
 
         // Switching off finishes the letter and gives the keyboard back.

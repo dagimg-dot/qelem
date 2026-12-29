@@ -271,13 +271,17 @@ def second_one_waits(desk):
     desk.toggle()
     subprocess.run([QELEM, "toggle"], env=other, check=True)
     time.sleep(0.3)
+    old_niri = desk.name == "niri" and "26.04" in subprocess.run(["niri", "--version"], capture_output=True, text=True).stdout
+    if not old_niri:
+        reports = [diagnose(desk).stdout, diagnose(desk, other).stdout]
+        assert sum("has the keyboard" in report for report in reports) == 1, "\n".join(reports)
     desk.type("la ")
     desk.wait_for(lambda: desk.read()["text"]["plain"] in ("ላ ", "la "), "the text, but got " + str(desk.read()), 1)
     before = desk.read()["text"]["plain"]
     desk.toggle()
     time.sleep(1.3)
     desk.type("la ")
-    if desk.name == "niri" and "26.04" in subprocess.run(["niri", "--version"], capture_output=True, text=True).stdout:
+    if old_niri:
         # A bug of this version: it sends the first one away and forgets the
         # second. Typing still works, and switching again helps.
         desk.expect("plain", before + "la ")
@@ -295,6 +299,30 @@ def second_one_waits(desk):
 
 def ask(desk, command):
     return subprocess.run([QELEM, command], env=desk.env, check=True, capture_output=True, text=True, timeout=5).stdout.strip()
+
+
+def diagnose(desk, env=None):
+    return subprocess.run([QELEM, "diagnose"], env=env or desk.env, capture_output=True, text=True, timeout=10)
+
+
+def diagnosing(desk):
+    """It finds nothing wrong here, and names what is."""
+    healthy = diagnose(desk)
+    assert healthy.returncode == 0 and "No problems found" in healthy.stdout, healthy.stdout
+
+    path = desk.dir + "/fcitx5"
+    with open(path, "w") as file:
+        file.write("#!/bin/sh\nread line\n")
+    os.chmod(path, 0o755)
+    # KDE runs only the one that is chosen, so there it does no harm.
+    rival = subprocess.Popen([path], stdin=subprocess.PIPE)
+    time.sleep(0.2)
+    crowded = diagnose(desk)
+    rival.communicate()
+    assert ("fcitx5 is running" in crowded.stdout) == (desk.name != "kwin") == (crowded.returncode == 1), crowded.stdout
+
+    astray = diagnose(desk, desk.env | {"GTK_IM_MODULE": "fcitx"})
+    assert astray.returncode == 1 and "GTK_IM_MODULE is set to fcitx" in astray.stdout, astray.stdout
 
 
 def commands(desk):
@@ -385,7 +413,7 @@ def desktop_dies(desk):
 
 TESTS = [english, words, switching_finishes_the_letter, backspace, held_backspace, held_letter, filled_field_stays, quick_tabs,
          letter_stays_behind, clicking_away, keys_while_the_focus_moves, password, shortcuts, instant_shortcuts, enter_after_letter, fast_typing, many_switches, killed, second_one_waits,
-         commands, sign, tray, stops_cleanly, desktop_dies]
+         diagnosing, commands, sign, tray, stops_cleanly, desktop_dies]
 
 
 def main():

@@ -8,6 +8,13 @@ fd: std.c.fd_t,
 
 pub const Command = enum(u8) { toggle = 't', on = '1', off = '0', status = '?', quit = 'q' };
 
+pub const State = enum(u8) {
+    off = '0',
+    on = '1',
+    /// The user wants Amharic, but another program has the keyboard.
+    blocked = '!',
+};
+
 pub const Error = error{
     /// XDG_RUNTIME_DIR isn't set, or too long.
     NoRuntimeDir,
@@ -34,10 +41,10 @@ pub fn listen() Error!Control {
 /// What the user wants by now.
 pub const Wish = struct { on: bool, quit: bool = false };
 
-/// Takes the commands that came in, and tells each sender whether Amharic is on
-/// after it. `on` is how it is now.
-pub fn read(control: Control, on: bool) Wish {
-    var wish: Wish = .{ .on = on };
+/// Takes the commands that came in, and tells each sender the state after it.
+/// `now` is the state before.
+pub fn read(control: Control, now: State) Wish {
+    var wish: Wish = .{ .on = now != .off };
     while (true) {
         var byte: [1]u8 = undefined;
         var from: std.c.sockaddr.un = undefined;
@@ -54,13 +61,14 @@ pub fn read(control: Control, on: bool) Wish {
 
         // The tray doesn't wait for an answer, so it has no address.
         const has_address = from_len > @sizeOf(std.c.sa_family_t);
-        const answer = [1]u8{if (wish.on) '1' else '0'};
+        const state: State = if (!wish.on) .off else if (now == .blocked) .blocked else .on;
+        const answer = [1]u8{@backingInt(state)};
         if (has_address) _ = std.c.sendto(control.fd, &answer, 1, std.c.MSG.NOSIGNAL, @ptrCast(&from), from_len);
     }
 }
 
-/// Sends a command to the running keyboard. Returns whether Amharic is on now.
-pub fn ask(command: Command) Error!bool {
+/// Sends a command to the running keyboard. Returns the state after it.
+pub fn ask(command: Command) Error!State {
     const fd = try open();
     defer _ = std.c.close(fd);
 
@@ -72,7 +80,7 @@ pub fn ask(command: Command) Error!bool {
     var fds = [_]std.c.pollfd{.{ .fd = fd, .events = std.c.POLL.IN, .revents = 0 }};
     var answer: [1]u8 = undefined;
     if (std.c.poll(&fds, 1, 1000) != 1 or std.c.recv(fd, &answer, 1, 0) != 1) return error.NoAnswer;
-    return answer[0] == '1';
+    return std.enums.fromInt(State, answer[0]) orelse error.NoAnswer;
 }
 
 /// Sends a command and doesn't wait.

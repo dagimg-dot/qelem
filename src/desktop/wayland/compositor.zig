@@ -20,6 +20,7 @@ const families = std.StaticStringMap(Family).initComptime(.{
     .{ "niri", .smithay },
     .{ "cosmic-comp", .smithay },
     .{ "kwin_wayland", .kwin },
+    .{ "kwin_wayland_wr", .kwin }, // The one that starts KWin opens its socket.
     .{ "sway", .wlroots },
     .{ "scroll", .wlroots },
     .{ "labwc", .wlroots },
@@ -33,14 +34,14 @@ const families = std.StaticStringMap(Family).initComptime(.{
 
 pub fn family(display: *wl.Display) Family {
     var buf: [16]u8 = undefined;
-    return families.get(peerName(wl.wl_display_get_fd(display), &buf) orelse return .other) orelse .other;
+    return families.get(program(display, &buf) orelse return .other) orelse .other;
 }
 
-fn peerName(fd: std.c.fd_t, buf: *[16]u8) ?[]const u8 {
+pub fn program(display: *wl.Display, buf: *[16]u8) ?[]const u8 {
     const Credentials = extern struct { pid: i32, uid: u32, gid: u32 };
     var peer: Credentials = undefined;
     var len: std.c.socklen_t = @sizeOf(Credentials);
-    if (std.c.getsockopt(fd, std.c.SOL.SOCKET, std.c.SO.PEERCRED, &peer, &len) != 0) return null;
+    if (std.c.getsockopt(wl.wl_display_get_fd(display), std.c.SOL.SOCKET, std.c.SO.PEERCRED, &peer, &len) != 0) return null;
 
     var path_buf: [32]u8 = undefined;
     const path = std.fmt.bufPrintSentinel(&path_buf, "/proc/{d}/comm", .{peer.pid}, 0) catch return null;

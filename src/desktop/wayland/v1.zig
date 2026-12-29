@@ -48,6 +48,11 @@ pub fn isAway(v1: *const V1) bool {
     return !v1.on and v1.grab == null;
 }
 
+/// KDE runs only the one that is chosen.
+pub fn isBlocked(_: *const V1) bool {
+    return false;
+}
+
 /// Runs after everything the compositor had to say.
 pub fn update(v1: *V1, now: i64) void {
     v1.keyboard.flush();
