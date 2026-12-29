@@ -54,6 +54,9 @@ pub fn build(b: *std.Build) void {
     });
 
     const exe = b.addExecutable(.{ .name = "qelem", .root_module = main });
+    // A release is built for an older glibc than the libraries here were. The
+    // computer it runs on has its own.
+    exe.linker_allow_shlib_undefined = true;
     b.installArtifact(exe);
 
     // How each desktop finds it. They expect the program in /usr/bin.
