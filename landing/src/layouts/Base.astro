@@ -1,5 +1,6 @@
 ---
 import { Font } from "astro:assets";
+import Scrollbar from "../components/Scrollbar.astro";
 import "../styles/global.css";
 import { meta } from "../site";
 
@@ -22,6 +23,11 @@ const address = (path: string) => (Astro.site ? new URL(path, Astro.site).href :
 		<meta name="theme-color" content="#d43a1e" />
 
 		<script is:inline>
+			// Our own scrollbar needs a mouse and scroll timelines. Everyone else keeps the browser's.
+			if (matchMedia("(hover: hover) and (pointer: fine)").matches && CSS.supports("animation-timeline: scroll()")) {
+				document.documentElement.classList.add("own-bar");
+			}
+
 			// The first visit opens with the keyboard off. Hero.astro switches it on. If that script
 			// never comes, this does.
 			try {
@@ -67,5 +73,6 @@ const address = (path: string) => (Astro.site ? new URL(path, Astro.site).href :
 	</head>
 	<body>
 		<slot />
+		<Scrollbar />
 	</body>
 </html>

@@ -1,0 +1,115 @@
+---
+/**
+ * The page's scrollbar as a column of the display's diamonds: the part on screen is lit. The
+ * browser moves it with a scroll timeline, so nothing runs while the page scrolls. Keys, wheel
+ * and touch scroll as always, and screen readers have those, so this is for the mouse only.
+ */
+---
+
+<div class="bar" aria-hidden="true"><div class="thumb"></div></div>
+
+<script>
+	const root = document.documentElement;
+	const bar = document.querySelector<HTMLElement>(".bar")!;
+
+	/** How much of the page is on screen, from 0 to 1. Never so little that it is hard to grab. */
+	const view = () => Math.max(0.08, Math.min(1, innerHeight / root.scrollHeight));
+
+	const measure = () => {
+		bar.style.setProperty("--view", String(view()));
+		bar.hidden = root.scrollHeight <= innerHeight;
+	};
+	new ResizeObserver(measure).observe(document.body);
+	addEventListener("resize", measure);
+	measure();
+
+	/** How far below the thumb's top the mouse holds it. */
+	let held = 0;
+	const top = () => (root.scrollTop / (root.scrollHeight - innerHeight)) * (1 - view()) * innerHeight;
+
+	function drag(event: PointerEvent) {
+		const way = (event.clientY - held) / ((1 - view()) * innerHeight);
+		root.scrollTo({ top: way * (root.scrollHeight - innerHeight), behavior: "instant" });
+	}
+
+	bar.addEventListener("pointerdown", (event) => {
+		if (event.button !== 0) return;
+		event.preventDefault();
+		const height = view() * innerHeight;
+		const from = event.clientY - top();
+		// Pressed beside the thumb, its middle jumps to the mouse.
+		held = from >= 0 && from <= height ? from : height / 2;
+		bar.setPointerCapture(event.pointerId);
+		drag(event);
+	});
+	bar.addEventListener("pointermove", (event) => {
+		if (bar.hasPointerCapture(event.pointerId)) drag(event);
+	});
+</script>
+
+<style is:global>
+	@property --at {
+		syntax: "<number>";
+		inherits: true;
+		initial-value: 0;
+	}
+
+	.own-bar {
+		scrollbar-width: none;
+	}
+</style>
+
+<style>
+	.bar {
+		--view: 0.2;
+		position: fixed;
+		inset: 0 0 0 auto;
+		z-index: var(--over-page);
+		display: none;
+		width: 20px;
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Crect x='8.6' y='4.6' width='2.8' height='2.8' rx='.6' fill='%23fff' fill-opacity='.45' transform='rotate(45 10 6)'/%3E%3C/svg%3E")
+			repeat-y;
+		touch-action: none;
+		user-select: none;
+		animation: scrolled linear both;
+		animation-timeline: scroll(root);
+	}
+
+	:global(.own-bar) .bar:not([hidden]) {
+		display: block;
+	}
+
+	@keyframes scrolled {
+		from {
+			--at: 0;
+		}
+		to {
+			--at: 1;
+		}
+	}
+
+	.thumb {
+		position: absolute;
+		inset: 0;
+		/* Steps of 12px, the height of a diamond, so each is lit whole or not at all. */
+		--top: round(calc(var(--at) * (1 - var(--view)) * 100vh), 12px);
+		clip-path: inset(var(--top) 2px calc(100vh - var(--top) - round(up, calc(var(--view) * 100vh), 12px)) 2px round 6px);
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Crect x='6.2' y='2.2' width='7.6' height='7.6' rx='1.5' fill='%23fff' transform='rotate(45 10 6)'/%3E%3C/svg%3E")
+			repeat-y;
+	}
+
+	/* Shows that the mouse can take it. */
+	.thumb::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: rgb(255 255 255 / 0.22);
+		opacity: 0;
+		transition: opacity 160ms var(--ease);
+	}
+
+	.bar:hover .thumb::after,
+	.bar:active .thumb::after {
+		opacity: 1;
+	}
+</style>
