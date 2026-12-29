@@ -2,18 +2,30 @@
 const std = @import("std");
 const engine = @import("engine");
 const desktop = @import("desktop");
+const about = @import("about");
 
 const usage =
-    \\qelem           runs the keyboard
-    \\qelem toggle    switches between Amharic and English
-    \\qelem on        switches to Amharic
-    \\qelem off       switches to English
-    \\qelem status    says "amharic" or "english"
-    \\qelem quit      stops the keyboard
-    \\qelem ibus      runs the keyboard for IBus, which starts this by itself
-    \\qelem type      turns the keys on standard input into Amharic
+    \\qelem             runs the keyboard
+    \\qelem toggle      switches between Amharic and English
+    \\qelem on          switches to Amharic
+    \\qelem off         switches to English
+    \\qelem status      says "amharic" or "english"
+    \\qelem quit        stops the keyboard
+    \\qelem type        turns the keys on standard input into Amharic
+    \\qelem ibus        runs the keyboard for IBus, which starts this by itself
+    \\qelem help        shows this
     \\
 ;
+
+/// The four dots of ።, as in the icon, and the name.
+const banner = [_][2][]const u8{
+    .{ "  ▄█▄   ▄█▄ ", "" },
+    .{ " ▀███▀ ▀███▀", "                 ██" },
+    .{ "   ▀     ▀  ", " ▄█▀▀▀█▄ ▄█▀▀▀█▄ ██ ▄█▀▀▀█▄ ██▀▀██▀▀█▄" },
+    .{ "  ▄█▄   ▄█▄ ", " ██   ██ ██▀▀▀▀▀ ██ ██▀▀▀▀▀ ██  ██  ██" },
+    .{ " ▀███▀ ▀███▀", " ▀█▄▄▄██ ▀█▄▄▄█▀ ██ ▀█▄▄▄█▀ ██  ██  ██" },
+    .{ "   ▀     ▀  ", "      ██   " ++ about.version },
+};
 
 pub const std_options: std.Options = .{ .logFn = log };
 
@@ -42,7 +54,7 @@ fn crash(message: []const u8, address: ?usize) noreturn {
     std.c._exit(134);
 }
 
-const Command = enum { toggle, on, off, status, quit, ibus, type };
+const Command = enum { toggle, on, off, status, quit, type, ibus, help, @"--help", @"-h" };
 
 pub fn main(init: std.process.Init) !void {
     var args = init.minimal.args.iterate();
@@ -56,9 +68,35 @@ pub fn main(init: std.process.Init) !void {
             const on = desktop.Control.ask(@field(desktop.Control.Command, @tagName(command))) catch |err| fail(explain(err));
             if (command == .status) try std.Io.File.stdout().writeStreamingAll(init.io, if (on) "amharic\n" else "english\n");
         },
+        .help, .@"--help", .@"-h" => try help(init),
         .ibus => desktop.runIBus() catch |err| fail(explain(err)),
         .type => try typeLines(init.io),
     }
+}
+
+fn help(init: std.process.Init) !void {
+    var buf: [4096]u8 = undefined;
+    var out = std.Io.File.stdout().writerStreaming(init.io, &buf);
+    try showBanner(&out.interface, hasColours(init));
+    try out.interface.writeAll(usage);
+    try out.interface.flush();
+}
+
+fn hasColours(init: std.process.Init) bool {
+    if (init.environ_map.get("NO_COLOR")) |no| if (no.len > 0) return false;
+    return std.Io.File.stdout().supportsAnsiEscapeCodes(init.io) catch false;
+}
+
+fn showBanner(out: *std.Io.Writer, colours: bool) std.Io.Writer.Error!void {
+    try out.writeByte('\n');
+    for (banner) |row| {
+        const dots, const name = row;
+        if (colours) try out.writeAll("\x1b[31m");
+        try out.writeAll(dots);
+        if (colours) try out.writeAll("\x1b[0m");
+        try out.print("  {s}\n", .{name});
+    }
+    try out.writeByte('\n');
 }
 
 fn explain(err: desktop.Error) []const u8 {

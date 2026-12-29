@@ -53,6 +53,10 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const about = b.addOptions();
+    about.addOption([]const u8, "version", @import("build.zig.zon").version);
+    main.addOptions("about", about);
+
     const exe = b.addExecutable(.{ .name = "qelem", .root_module = main });
     // A release is built for an older glibc than the libraries here were. The
     // computer it runs on has its own.
