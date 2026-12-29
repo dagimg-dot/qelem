@@ -30,7 +30,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libwayland-bin libxkbcommon-dev pkg-config
       - run: zig fmt --check src build.zig
       - run: zig build test --summary all
-      - run: shellcheck scripts/*.sh tests/install.sh tests/live/all.sh
+      # Its hints differ between versions, its warnings hardly.
+      - run: shellcheck --severity=warning scripts/*.sh tests/install.sh tests/live/all.sh
 
   package:
     needs: check
