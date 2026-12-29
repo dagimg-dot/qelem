@@ -1,0 +1,42 @@
+---
+import { links } from "../site";
+---
+
+<footer>
+	<div class="wrap">
+		<p>Qelem is new, free and open source. If a key does something odd, <a href={links.issues}>tell us</a>.</p>
+		<nav aria-label="Footer">
+			<a href={links.repo}>GitHub</a>
+			<a href={links.license}>MIT License</a>
+		</nav>
+	</div>
+	<div class="name" lang="am" aria-hidden="true">ቀለም።</div>
+</footer>
+
+<style>
+	footer {
+		padding-top: calc(var(--section) / 2);
+		overflow: hidden;
+	}
+
+	.wrap {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 20px 48px;
+	}
+
+	nav {
+		display: flex;
+		gap: 28px;
+	}
+
+	.name {
+		margin-top: clamp(32px, 5vw, 80px);
+		padding-inline: calc(var(--gutter) - 0.02em);
+		font-size: 34vw;
+		line-height: 0.92;
+		white-space: nowrap;
+		user-select: none;
+	}
+</style>
