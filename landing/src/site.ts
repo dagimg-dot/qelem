@@ -15,7 +15,7 @@ export const meta = {
 };
 
 export const installCmd =
-	"curl -fsSL https://raw.githubusercontent.com/dagimg-dot/qelem/main/scripts/install.sh | sh";
+	"curl -fsSL https://tryqelem.netlify.app/install.sh | sh";
 
 interface Step {
 	text: string;
