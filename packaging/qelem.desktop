@@ -1,0 +1,11 @@
+# Puts Qelem in KDE's System Settings under Virtual Keyboard. Goes to
+# /usr/share/applications.
+[Desktop Entry]
+Type=Application
+Name=Qelem
+Comment=Type Amharic with English letters
+Exec=qelem
+Icon=qelem
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-Wayland-VirtualKeyboard=true
