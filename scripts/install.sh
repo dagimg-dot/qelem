@@ -123,6 +123,20 @@ place() {
 	say "Installed Qelem $version."
 }
 
+# There IBus brings the keys, and nothing but the user's login starts it.
+x11_steps() {
+	if [ ! -e "$ibus/qelem.xml" ]; then
+		say "On X11 Qelem needs IBus. Install the ibus package, then run this again."
+		return
+	fi
+	say "On X11 Qelem works through IBus. Put these lines in ~/.xprofile, then log out and in:"
+	say ""
+	say "  export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus"
+	say "  ibus-daemon --daemonize --xim --replace"
+	say ""
+	say "Then run ibus-setup, add Qelem under Input Method > Add > Amharic, and switch with Super+Space."
+}
+
 next_steps() {
 	say ""
 	case "${XDG_CURRENT_DESKTOP:-}" in
@@ -130,6 +144,13 @@ next_steps() {
 		say "Log out and in. Then add Qelem in Settings > Keyboard > Input Sources, and switch with Super+Space."
 		return
 		;;
+	esac
+	# sudo keeps DISPLAY but not WAYLAND_DISPLAY, so root can't tell.
+	if [ "$(id -u)" != 0 ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ]; then
+		x11_steps
+		return
+	fi
+	case "${XDG_CURRENT_DESKTOP:-}" in
 	*KDE*)
 		say "Choose Qelem in System Settings > Virtual Keyboard, and bind a key to: qelem toggle"
 		return
