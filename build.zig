@@ -6,6 +6,11 @@ const protocols = [_][]const u8{
     "input-method-unstable-v1",
     "input-method-unstable-v2",
     "virtual-keyboard-unstable-v1",
+    // For the sign on the screen.
+    "wlr-layer-shell-unstable-v1",
+    "xdg-shell", // layer-shell names its popups
+    "viewporter",
+    "fractional-scale-v1",
 };
 
 pub fn build(b: *std.Build) void {
@@ -55,6 +60,10 @@ pub fn build(b: *std.Build) void {
     b.installFile("packaging/qelem.xml", "share/ibus/component/qelem.xml");
     b.installFile("packaging/qelem.desktop", "share/applications/qelem.desktop");
     b.installFile("packaging/qelem.service", "lib/systemd/user/qelem.service");
+    b.installFile("assets/qelem.svg", "share/icons/hicolor/scalable/apps/qelem.svg");
+    for ([_][]const u8{ "qelem-amharic-symbolic.svg", "qelem-english-symbolic.svg" }) |name| {
+        b.installFile(b.fmt("assets/{s}", .{name}), b.fmt("share/icons/hicolor/symbolic/apps/{s}", .{name}));
+    }
 
     const test_step = b.step("test", "Run unit tests");
     for ([_]*std.Build.Module{ engine, session, desktop }) |layer| {

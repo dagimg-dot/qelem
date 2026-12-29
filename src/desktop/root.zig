@@ -1,5 +1,6 @@
 //! Finds the way into this desktop and stays there. Each way is a folder that
-//! feeds a `Session` and does what it answers. The files next to this one are for more than one of them.
+//! feeds a `Session` and does what it answers. `sign` shows which language is
+//! on. The files next to this one are for more than one of them.
 const std = @import("std");
 const ibus = @import("ibus/root.zig");
 const wayland = @import("wayland/root.zig");
@@ -21,4 +22,5 @@ pub fn runIBus() Error!noreturn {
 test {
     _ = ibus;
     _ = wayland;
+    _ = @import("sign/root.zig");
 }

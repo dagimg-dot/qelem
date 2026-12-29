@@ -5,6 +5,7 @@ const nowMs = @import("../clock.zig").nowMs;
 const wl = @import("../wl.zig");
 const compositor = @import("compositor.zig");
 const Control = @import("../Control.zig");
+const Sign = @import("../sign/root.zig");
 const Keyboard = @import("Keyboard.zig");
 const V1 = @import("v1.zig");
 const V2 = @import("v2.zig");
@@ -59,8 +60,14 @@ pub fn run(control: Control) Error!void {
 /// How long stopping may take. The user may be holding a key.
 const patience_ms = 1000;
 
+/// Its thread runs until the program ends, so it outlives every function.
+var sign: Sign = .{};
+
 fn serve(display: *wl.Display, control: Control, input_method: anytype) Error!void {
     const signals = stopSignals();
+    // From here on the environment isn't changed any more, so another thread
+    // may read it.
+    sign.start();
 
     var stop_by: ?i64 = null;
     while (true) {
@@ -75,7 +82,10 @@ fn serve(display: *wl.Display, control: Control, input_method: anytype) Error!vo
 
         // Switching off finishes the letter and gives the keyboard back.
         const on = wish.on and stop_by == null;
-        if (on != input_method.on) input_method.toggle();
+        if (on != input_method.on) {
+            input_method.toggle();
+            sign.show(on);
+        }
         input_method.update(now);
 
         if (stop_by) |by| if (input_method.isAway() or now >= by) {

@@ -50,6 +50,18 @@ extern const zwp_input_method_v2_interface: Interface;
 extern const zwp_input_method_keyboard_grab_v2_interface: Interface;
 pub extern const zwp_virtual_keyboard_manager_v1_interface: Interface;
 extern const zwp_virtual_keyboard_v1_interface: Interface;
+pub extern const wl_compositor_interface: Interface;
+extern const wl_surface_interface: Interface;
+extern const wl_region_interface: Interface;
+pub extern const wl_shm_interface: Interface;
+extern const wl_shm_pool_interface: Interface;
+extern const wl_buffer_interface: Interface;
+pub extern const zwlr_layer_shell_v1_interface: Interface;
+extern const zwlr_layer_surface_v1_interface: Interface;
+pub extern const wp_viewporter_interface: Interface;
+extern const wp_viewport_interface: Interface;
+pub extern const wp_fractional_scale_manager_v1_interface: Interface;
+extern const wp_fractional_scale_v1_interface: Interface;
 
 fn request(p: *Proxy, opcode: u32, args: []const Arg) void {
     var copy: [5]Arg = undefined;
@@ -261,5 +273,144 @@ pub const virtual_keyboard = struct {
 
     pub fn free(p: *Proxy) void {
         destroy(p, 3);
+    }
+};
+
+// For the sign on the screen.
+
+pub const compositor = struct {
+    pub fn createSurface(p: *Proxy) *Proxy {
+        return create(p, 0, &wl_surface_interface, &.{.{ .n = 0 }});
+    }
+
+    /// Empty until something is added to it.
+    pub fn createRegion(p: *Proxy) *Proxy {
+        return create(p, 1, &wl_region_interface, &.{.{ .n = 0 }});
+    }
+};
+
+pub const region = struct {
+    pub fn free(p: *Proxy) void {
+        destroy(p, 0);
+    }
+};
+
+pub const surface = struct {
+    pub fn free(p: *Proxy) void {
+        destroy(p, 0);
+    }
+
+    pub fn attach(p: *Proxy, picture: *Proxy) void {
+        request(p, 1, &.{ .{ .o = picture }, .{ .i = 0 }, .{ .i = 0 } });
+    }
+
+    pub fn damage(p: *Proxy, width: i32, height: i32) void {
+        request(p, 2, &.{ .{ .i = 0 }, .{ .i = 0 }, .{ .i = width }, .{ .i = height } });
+    }
+
+    /// A `callback` for when it's time to draw the next one.
+    pub fn frame(p: *Proxy) *Proxy {
+        return create(p, 3, &wl_callback_interface, &.{.{ .n = 0 }});
+    }
+
+    /// Where it takes clicks.
+    pub fn setInputRegion(p: *Proxy, where: *Proxy) void {
+        request(p, 5, &.{.{ .o = where }});
+    }
+
+    pub fn commit(p: *Proxy) void {
+        request(p, 6, &.{});
+    }
+};
+
+pub const shm = struct {
+    pub fn createPool(p: *Proxy, fd: i32, size: i32) *Proxy {
+        return create(p, 0, &wl_shm_pool_interface, &.{ .{ .n = 0 }, .{ .h = fd }, .{ .i = size } });
+    }
+
+    /// A square picture at `offset` in the pool, with four bytes a pixel.
+    pub fn createBuffer(pool: *Proxy, offset: i32, side: i32) *Proxy {
+        const argb8888 = 0;
+        return create(pool, 0, &wl_buffer_interface, &.{ .{ .n = 0 }, .{ .i = offset }, .{ .i = side }, .{ .i = side }, .{ .i = side * 4 }, .{ .u = argb8888 } });
+    }
+
+    pub fn freePool(pool: *Proxy) void {
+        destroy(pool, 1);
+    }
+};
+
+pub const buffer = struct {
+    pub const Listener = extern struct {
+        release: *const fn (?*anyopaque, *Proxy) callconv(.c) void,
+    };
+
+    pub fn free(p: *Proxy) void {
+        destroy(p, 0);
+    }
+};
+
+pub const layer_shell = struct {
+    /// Above everything, on the screen that is in use.
+    pub fn getLayerSurface(p: *Proxy, of: *Proxy, name: [*:0]const u8) *Proxy {
+        const overlay = 3;
+        return create(p, 0, &zwlr_layer_surface_v1_interface, &.{ .{ .n = 0 }, .{ .o = of }, .{ .o = null }, .{ .u = overlay }, .{ .s = name } });
+    }
+};
+
+pub const layer_surface = struct {
+    pub const Listener = extern struct {
+        configure: *const fn (?*anyopaque, *Proxy, u32, u32, u32) callconv(.c) void,
+        closed: *const fn (?*anyopaque, *Proxy) callconv(.c) void,
+    };
+
+    pub const bottom = 2;
+
+    pub fn setSize(p: *Proxy, width: u32, height: u32) void {
+        request(p, 0, &.{ .{ .u = width }, .{ .u = height } });
+    }
+
+    pub fn setAnchor(p: *Proxy, edges: u32) void {
+        request(p, 1, &.{.{ .u = edges }});
+    }
+
+    pub fn setMargin(p: *Proxy, top: i32, right: i32, below: i32, left: i32) void {
+        request(p, 3, &.{ .{ .i = top }, .{ .i = right }, .{ .i = below }, .{ .i = left } });
+    }
+
+    pub fn ackConfigure(p: *Proxy, serial: u32) void {
+        request(p, 6, &.{.{ .u = serial }});
+    }
+
+    pub fn free(p: *Proxy) void {
+        destroy(p, 7);
+    }
+};
+
+pub const viewport = struct {
+    pub fn get(viewporter: *Proxy, of: *Proxy) *Proxy {
+        return create(viewporter, 1, &wp_viewport_interface, &.{ .{ .n = 0 }, .{ .o = of } });
+    }
+
+    /// How big it looks, whatever the size of its picture.
+    pub fn setDestination(p: *Proxy, width: i32, height: i32) void {
+        request(p, 2, &.{ .{ .i = width }, .{ .i = height } });
+    }
+
+    pub fn free(p: *Proxy) void {
+        destroy(p, 0);
+    }
+};
+
+pub const fractional_scale = struct {
+    pub const Listener = extern struct {
+        preferred_scale: *const fn (?*anyopaque, *Proxy, u32) callconv(.c) void,
+    };
+
+    pub fn get(manager: *Proxy, of: *Proxy) *Proxy {
+        return create(manager, 1, &wp_fractional_scale_v1_interface, &.{ .{ .n = 0 }, .{ .o = of } });
+    }
+
+    pub fn free(p: *Proxy) void {
+        destroy(p, 0);
     }
 };
