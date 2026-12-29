@@ -108,4 +108,17 @@ export const desktops: Desktop[] = [
 			},
 		],
 	},
+	{
+		id: "x11",
+		name: "X11",
+		steps: [
+			{ text: "Install the ibus package. It brings keyboards to apps on X11." },
+			install,
+			{
+				text: "Add these lines to ~/.xprofile, then log out and back in.",
+				code: "export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus\nibus-daemon --daemonize --xim --replace",
+			},
+			{ text: "Run ibus-setup and add Qelem under Input Method, Add, Amharic. Super+Space switches to it." },
+		],
+	},
 ];
