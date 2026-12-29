@@ -52,6 +52,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(exe);
 
     // How each desktop finds it. They expect the program in /usr/bin.
+    b.installFile("packaging/qelem.xml", "share/ibus/component/qelem.xml");
     b.installFile("packaging/qelem.desktop", "share/applications/qelem.desktop");
     b.installFile("packaging/qelem.service", "lib/systemd/user/qelem.service");
 

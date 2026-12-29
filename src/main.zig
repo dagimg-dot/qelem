@@ -10,6 +10,7 @@ const usage =
     \\qelem off       switches to English
     \\qelem status    says "amharic" or "english"
     \\qelem quit      stops the keyboard
+    \\qelem ibus      runs the keyboard for IBus, which starts this by itself
     \\qelem type      turns the keys on standard input into Amharic
     \\
 ;
@@ -41,7 +42,7 @@ fn crash(message: []const u8, address: ?usize) noreturn {
     std.c._exit(134);
 }
 
-const Command = enum { toggle, on, off, status, quit, type };
+const Command = enum { toggle, on, off, status, quit, ibus, type };
 
 pub fn main(init: std.process.Init) !void {
     var args = init.minimal.args.iterate();
@@ -55,20 +56,23 @@ pub fn main(init: std.process.Init) !void {
             const on = desktop.Control.ask(@field(desktop.Control.Command, @tagName(command))) catch |err| fail(explain(err));
             if (command == .status) try std.Io.File.stdout().writeStreamingAll(init.io, if (on) "amharic\n" else "english\n");
         },
+        .ibus => desktop.runIBus() catch |err| fail(explain(err)),
         .type => try typeLines(init.io),
     }
 }
 
 fn explain(err: desktop.Error) []const u8 {
     return switch (err) {
-        error.NoWayland => "qelem: no Wayland desktop here.\n",
+        error.NoWayland => "qelem: no Wayland desktop here. On X11, pick Qelem in IBus.\n",
         error.NoInputMethod =>
         \\qelem: this desktop doesn't let keyboards in like this.
+        \\  GNOME: Settings, Keyboard, Input Sources, Amharic
         \\  KDE: System Settings, Virtual Keyboard
         \\  Wayfire: turn on enable_input_method_v2 under workarounds
         \\
         ,
         error.Disconnected => "qelem: the desktop went away\n",
+        error.NoIBus, error.BadAddress, error.ConnectFailed, error.Refused => "qelem: can't reach IBus\n",
         error.NoRuntimeDir => "qelem: XDG_RUNTIME_DIR isn't usable\n",
         error.AlreadyRunning => "qelem: already running\n",
         error.NotRunning => "qelem: not running\n",
