@@ -1,0 +1,45 @@
+---
+/** Four dots in Amharic, one in English. The same shape as assets/qelem.svg. */
+interface Props {
+	size?: number | string;
+}
+
+const { size = 24 } = Astro.props;
+const dots = [
+	[17, 47],
+	[17, 17],
+	[47, 17],
+	[47, 47],
+];
+---
+
+<svg class="mark" width={size} height={size} viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+	{
+		dots.map(([x, y]) => (
+			<rect x={x - 9.2} y={y - 9.2} width="18.4" height="18.4" rx="3.6" transform={`rotate(45 ${x} ${y})`} />
+		))
+	}
+</svg>
+
+<style>
+	.mark {
+		display: block;
+		flex: none;
+	}
+
+	rect {
+		transition: opacity 260ms var(--ease);
+	}
+
+	rect:nth-child(3) {
+		transition-delay: 50ms;
+	}
+
+	rect:nth-child(4) {
+		transition-delay: 100ms;
+	}
+
+	:global([data-qelem="off"]) rect:not(:first-child) {
+		opacity: 0.28;
+	}
+</style>
