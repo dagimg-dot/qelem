@@ -1,0 +1,282 @@
+---
+import Weave from "./Weave.astro";
+import { type } from "../lib/build-engine";
+import { keyboard, rows } from "../lib/letters";
+
+const keys = keyboard(type);
+const first = "l";
+---
+
+<section class="section letters" id="letters">
+	<Weave as="corner" />
+	<div class="wrap">
+		<h2>Every key is a sound.</h2>
+		<p class="lead">
+			Press a consonant, then its vowel. There is no timer: a letter waits for its vowel as long as you do.
+		</p>
+
+		<ul class="forms" aria-live="polite" aria-label="What the chosen key types">
+			{
+				keys[first].forms.map((form) => (
+					<li class:list={{ now: form.keys === first }}>
+						<b lang="am">{form.text}</b>
+						<kbd>{form.keys}</kbd>
+					</li>
+				))
+			}
+		</ul>
+
+		<div class="board" role="group" aria-label="Keyboard">
+			{
+				rows.map((row, r) => (
+					<div class="row">
+						{r === 2 && (
+							<button class="key shift" type="button" aria-pressed="false">
+								Shift
+							</button>
+						)}
+						{[...row].map((key) => (
+							<button class="key" type="button" data-key={key} aria-pressed={key === first ? "true" : "false"}>
+								<span>{key}</span>
+								<b lang="am">{keys[key].alone}</b>
+							</button>
+						))}
+					</div>
+				))
+			}
+		</div>
+	</div>
+	<script type="application/json" class="data" set:html={JSON.stringify(keys)} />
+</section>
+
+<script>
+	import type { Key } from "../lib/letters";
+
+	const root = document.querySelector<HTMLElement>(".letters")!;
+	const keys: Record<string, Key> = JSON.parse(root.querySelector(".data")!.textContent!);
+	const forms = root.querySelector<HTMLElement>(".forms")!;
+	const caps = [...root.querySelectorAll<HTMLButtonElement>("[data-key]")];
+	const shiftKey = root.querySelector<HTMLButtonElement>(".shift")!;
+
+	let shift = false;
+	let shown = "l";
+	/** The keys of the letter that is lit. */
+	let typed = "l";
+
+	/** Capitals without a letter of their own type the small one's. */
+	const own = (key: string) => (key in keys ? key : key.toLowerCase());
+
+	function setShift(on: boolean) {
+		if (on === shift) return;
+		shift = on;
+		shiftKey.setAttribute("aria-pressed", String(on));
+		for (const cap of caps) {
+			const small = cap.dataset.key!.toLowerCase();
+			const key = on ? small.toUpperCase() : small;
+			cap.dataset.key = key;
+			cap.classList.toggle("same", on && !(key in keys));
+			cap.querySelector("span")!.textContent = key;
+			cap.querySelector("b")!.textContent = keys[own(key)].alone;
+		}
+		mark();
+	}
+
+	function mark() {
+		for (const cap of caps) cap.setAttribute("aria-pressed", String(own(cap.dataset.key!) === shown));
+	}
+
+	function press(key: string) {
+		const name = own(key);
+		if (!(name in keys)) return;
+
+		const together = typed + key;
+		if (keys[shown].forms.some((form) => form.keys === together)) typed = together;
+		else {
+			shown = typed = name;
+			forms.replaceChildren(
+				...keys[name].forms.map((form) => {
+					const item = document.createElement("li");
+					const letter = document.createElement("b");
+					const spelling = document.createElement("kbd");
+					letter.lang = "am";
+					letter.textContent = form.text;
+					spelling.textContent = form.keys;
+					item.append(letter, spelling);
+					return item;
+				}),
+			);
+			mark();
+		}
+		for (const item of forms.children) item.classList.toggle("now", item.lastElementChild!.textContent === typed);
+	}
+
+	for (const cap of caps) cap.addEventListener("click", () => press(cap.dataset.key!));
+	shiftKey.addEventListener("click", () => setShift(!shift));
+
+	// The real keyboard works too, while this one is on screen.
+	let inView = false;
+	new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.6 }).observe(
+		root.querySelector(".board")!,
+	);
+	const down = (key: string, on: boolean) => {
+		for (const cap of caps) if (cap.dataset.key === key) cap.classList.toggle("down", on);
+	};
+	addEventListener("keydown", (event) => {
+		if (!inView || event.ctrlKey || event.metaKey || event.altKey) return;
+		if ((event.target as Element).closest("input, textarea, select")) return;
+		if (event.key === "Shift") return setShift(true);
+		if (!/^[a-z]$/i.test(event.key) || event.repeat) return;
+		down(event.key, true);
+		press(event.key);
+	});
+	addEventListener("keyup", (event) => {
+		if (event.key === "Shift") setShift(false);
+		for (const cap of caps) cap.classList.remove("down");
+	});
+</script>
+
+<style>
+	.letters {
+		position: relative;
+		isolation: isolate;
+	}
+
+	.forms {
+		display: grid;
+		grid-template-columns: repeat(9, minmax(0, 1fr));
+		gap: 8px;
+		margin-top: clamp(40px, 5vw, 72px);
+	}
+
+	/* Scripted items have no scope attribute, so these reach in from .forms. */
+	.forms :global(li) {
+		display: grid;
+		justify-items: center;
+		gap: 10px;
+		padding: 18px 4px 16px;
+		border-radius: var(--radius);
+	}
+
+	.forms :global(b) {
+		font-size: clamp(44px, 6.4vw, 104px);
+		font-weight: 400;
+		line-height: 1.15;
+	}
+
+	.forms :global(kbd) {
+		font-family: var(--mono);
+		font-size: 15px;
+	}
+
+	.forms :global(.now) {
+		background: var(--ink);
+		color: var(--ground);
+	}
+
+	.board {
+		display: grid;
+		gap: 8px;
+		margin-top: 20px;
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: repeat(20, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.key {
+		position: relative;
+		grid-column: span 2;
+		display: grid;
+		place-items: center;
+		height: clamp(60px, 7vw, 108px);
+		border-radius: var(--radius);
+		background: var(--well);
+		transition:
+			transform 120ms var(--ease),
+			background-color 120ms var(--ease),
+			color 120ms var(--ease);
+	}
+
+	.row:nth-child(2) .key:first-child {
+		grid-column: 2 / span 2;
+	}
+
+	.key.shift {
+		grid-column: span 3;
+		font-weight: 560;
+	}
+
+	.key span {
+		position: absolute;
+		top: 8px;
+		left: 12px;
+		font-weight: 560;
+	}
+
+	.key b {
+		font-size: clamp(26px, 3.2vw, 50px);
+		font-weight: 400;
+	}
+
+	.key.same {
+		background: none;
+		box-shadow: inset 0 0 0 1.5px var(--line);
+	}
+
+	@media (hover: hover) {
+		.key:hover {
+			box-shadow: inset 0 0 0 2px var(--ink);
+		}
+	}
+
+	.key[aria-pressed="true"] {
+		background: var(--ink);
+		color: var(--ground);
+	}
+
+	.key:active,
+	.key.down {
+		transform: scale(0.95);
+	}
+
+	@media (max-width: 720px) {
+		.forms {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			/* Room for two rows, so the keys below stay put. */
+			min-height: 236px;
+			align-content: start;
+		}
+
+		.forms :global(li) {
+			gap: 4px;
+			padding: 10px 4px;
+		}
+
+		.board,
+		.row {
+			gap: 4px;
+		}
+
+		.key {
+			height: 62px;
+			border-radius: 8px;
+		}
+
+		.key span {
+			top: 3px;
+			left: 6px;
+			font-size: 13px;
+		}
+
+		.key b {
+			margin-top: 14px;
+			font-size: 24px;
+		}
+
+		.key.shift {
+			font-size: 13px;
+		}
+	}
+</style>
