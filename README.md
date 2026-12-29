@@ -25,7 +25,7 @@
   <a href="#development">Development</a>
 </p>
 
-Qelem works on niri, Sway, labwc, Wayfire, Hyprland, COSMIC, KDE Plasma and GNOME. It is one small program that talks to the desktop itself, so it doesn't need fcitx5. GNOME only lets keyboards in through IBus, which it already runs.
+Qelem works on niri, Sway, labwc, Wayfire, Hyprland, COSMIC, KDE Plasma and GNOME, and on X11. It is one small program that talks to the desktop itself, so it doesn't need fcitx5. GNOME and X11 only let keyboards in through IBus, which GNOME already runs.
 
 It is new and in its first days of daily use.
 
@@ -58,7 +58,7 @@ A few more that help:
 | `new.` | ነው። | A dot ends the sentence, and stays a dot in `3.5` |
 | `` `2018 `` | ፳፻፲፰ | Ge'ez numbers |
 
-There is no timer: a letter waits for its vowel as long as you do. Password fields get plain English. Old X11 apps do too.
+There is no timer: a letter waits for its vowel as long as you do. Password fields get plain English. On Wayland, old X11 apps do too.
 
 ## Install
 
@@ -92,6 +92,17 @@ Choose Qelem in System Settings › Virtual Keyboard, and bind a key to `qelem t
 
 Log out and in. Add Qelem in Settings › Keyboard › Input Sources, and switch with `Super+Space`.
 
+**X11** (Xfce, MATE, i3 and others)
+
+Install the `ibus` package before Qelem. Put these lines in `~/.xprofile`, then log out and in:
+
+```sh
+export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus
+ibus-daemon --daemonize --xim --replace
+```
+
+Run `ibus-setup` (a package of its own on Fedora), add Qelem under Input Method › Add › Amharic, and switch with `Super+Space`.
+
 ## Commands
 
 | Command | |
@@ -104,7 +115,7 @@ Log out and in. Add Qelem in Settings › Keyboard › Input Sources, and switch
 | `qelem version` | Prints the version |
 | `qelem type` | Turns the keys on standard input into Amharic |
 
-The tray icon shows four dots (።) in Amharic and one in English. Click it to switch. On GNOME, the top bar shows the language and `Super+Space` takes the place of these commands.
+The tray icon shows four dots (።) in Amharic and one in English. Click it to switch. On GNOME and X11, IBus shows the language and `Super+Space` takes the place of these commands.
 
 ## Development
 

@@ -1,6 +1,7 @@
-//! GNOME, and every X11 desktop that uses IBus. GNOME takes keyboards from
-//! nowhere else. IBus starts Qelem when the user picks it, hands over the keys
-//! and does the rest: switching, repeating, and passing on what isn't Amharic.
+//! GNOME and X11. GNOME takes keyboards from nowhere else, and on X11 nothing
+//! else reaches GTK, Qt and old apps alike. IBus starts Qelem when the user
+//! picks it, hands over the keys and does the rest: switching, repeating, and
+//! passing on what isn't Amharic.
 const std = @import("std");
 const Session = @import("session").Session;
 const Key = @import("session").Key;
