@@ -115,7 +115,7 @@ fn showBanner(out: *std.Io.Writer, colours: bool) std.Io.Writer.Error!void {
 
 fn explain(err: desktop.Error) []const u8 {
     return switch (err) {
-        error.NoWayland => "qelem: no Wayland desktop here. On X11, pick Qelem in IBus.\n",
+        error.NoWayland => "qelem: no Wayland desktop here. On X11 IBus starts Qelem, see: qelem diagnose\n",
         error.NoInputMethod =>
         \\qelem: this desktop doesn't let keyboards in like this.
         \\  GNOME: Settings, Keyboard, Input Sources, Amharic
@@ -127,7 +127,7 @@ fn explain(err: desktop.Error) []const u8 {
         error.NoIBus, error.BadAddress, error.ConnectFailed, error.Refused => "qelem: can't reach IBus\n",
         error.NoRuntimeDir => "qelem: XDG_RUNTIME_DIR isn't usable\n",
         error.AlreadyRunning => "qelem: already running\n",
-        error.NotRunning => "qelem: not running\n",
+        error.NotRunning => "qelem: not running. On GNOME and X11 Super+Space switches instead.\n",
         error.NoAnswer => "qelem: it runs, but doesn't answer\n",
         error.SocketFailed => "qelem: can't open its socket in XDG_RUNTIME_DIR\n",
     };

@@ -18,15 +18,30 @@ pub const Facts = struct {
     /// These send apps to another keyboard program.
     gtk_module: []const u8 = "",
     qt_module: []const u8 = "",
+    /// Sends old X11 apps to a keyboard program.
+    x_modifiers: []const u8 = "",
     /// Whether KDE's settings name Qelem.
     kde_chose: bool = false,
     ibus_knows: bool = false,
     ibus_runs: bool = false,
-    /// Whether Qelem is one of GNOME's input sources. Null if there is no telling.
-    gnome_added: ?bool = null,
+    /// Whether the user added Qelem to GNOME's input sources, or to IBus's own
+    /// list on X11. Null if there is no telling.
+    added: ?bool = null,
 
     /// How keyboards get into this desktop.
-    pub const Way = enum { none, wayland, kde, ibus };
+    pub const Way = enum {
+        none,
+        wayland,
+        kde,
+        /// Through IBus, which GNOME starts and sets up.
+        gnome,
+        /// Through IBus, which the user's login has to start and set up.
+        x11,
+
+        fn usesIBus(way: Way) bool {
+            return way == .gnome or way == .x11;
+        }
+    };
     pub const Keyboard = enum { off, on, blocked, not_running, no_answer, no_runtime_dir };
 };
 
@@ -78,15 +93,15 @@ pub fn judge(facts: Facts, report: *Report) Io.Writer.Error!void {
             try report.ok("{s} is set to use Qelem.", .{desktop})
         else
             try report.problem("{s} isn't set to use Qelem.", .{desktop}, "Choose Qelem in System Settings > Virtual Keyboard."),
-        .ibus => try judgeIBus(facts, desktop, report),
+        .gnome, .x11 => try judgeIBus(facts, desktop, report),
     }
 
-    if (facts.way != .ibus) try judgeKeyboard(facts, report);
+    if (!facts.way.usesIBus()) try judgeKeyboard(facts, report);
     try judgeModules(facts, report);
 
     if (report.problems > 0) return;
     try report.out.writeAll("\nNo problems found.");
-    if (facts.way != .ibus) try report.out.writeAll(" If nothing happens when you switch, check that a key is\nbound to: qelem toggle");
+    if (!facts.way.usesIBus()) try report.out.writeAll(" If nothing happens when you switch, check that a key is\nbound to: qelem toggle");
     try report.out.writeAll("\n");
 }
 
@@ -131,15 +146,20 @@ fn judgeIBus(facts: Facts, desktop: []const u8, report: *Report) Io.Writer.Error
     if (facts.ibus_runs)
         try report.ok("{s} takes keyboards from IBus, and IBus is running.", .{desktop})
     else
-        try report.problem("{s} takes keyboards from IBus, but IBus isn't running.", .{desktop}, "Log out and in. If that doesn't help, install the ibus package.");
+        try report.problem("{s} takes keyboards from IBus, but IBus isn't running.", .{desktop}, if (facts.way == .x11)
+            "Install the ibus package, put this line in ~/.xprofile, then log out and in:\n         ibus-daemon --daemonize --xim --replace"
+        else
+            "Log out and in. If that doesn't help, install the ibus package.");
 
     if (facts.ibus_knows)
         try report.ok("IBus knows Qelem.", .{})
     else
         try report.problem("IBus doesn't know Qelem.", .{}, "Run the installer again, then log out and in.");
 
-    if (facts.gnome_added) |added| if (added)
+    if (facts.added) |added| if (added)
         try report.ok("Qelem is one of your input sources. Super+Space switches.", .{})
+    else if (facts.way == .x11)
+        try report.problem("Qelem isn't one of your input methods.", .{}, "Run ibus-setup and add it under Input Method > Add > Amharic.")
     else
         try report.problem("Qelem isn't one of your input sources.", .{}, "Add it in Settings > Keyboard > Input Sources.");
 }
@@ -148,12 +168,22 @@ fn judgeModules(facts: Facts, report: *Report) Io.Writer.Error!void {
     var in_the_way = false;
     for ([_][2][]const u8{ .{ "GTK", facts.gtk_module }, .{ "Qt", facts.qt_module } }, [_][]const u8{ "GTK_IM_MODULE", "QT_IM_MODULE" }) |module, variable| {
         const kit, const value = module;
-        if (value.len == 0 or std.mem.eql(u8, value, "wayland")) continue;
-        if (facts.way == .ibus and std.mem.eql(u8, value, "ibus")) continue;
+        if (value.len == 0 or facts.way != .x11 and std.mem.eql(u8, value, "wayland")) continue;
+        if (facts.way.usesIBus() and std.mem.eql(u8, value, "ibus")) continue;
         in_the_way = true;
-        try report.problem("{s} is set to {s}, so {s} apps don't hear from Qelem.", .{ variable, value, kit }, "Remove it where you set it, such as /etc/environment, then log out and in.");
+        try report.problem("{s} is set to {s}, so {s} apps don't hear from Qelem.", .{ variable, value, kit }, if (facts.way == .x11)
+            "Set it to ibus where you set it, such as ~/.xprofile, then log out and in."
+        else
+            "Remove it where you set it, such as /etc/environment, then log out and in.");
     }
     if (!in_the_way) try report.ok("No setting sends apps to another keyboard program.", .{});
+
+    // Elsewhere apps find the keyboard by themselves. GTK does here too.
+    if (facts.way != .x11) return;
+    if (facts.qt_module.len == 0)
+        try report.problem("QT_IM_MODULE isn't set, so Qt apps don't hear from Qelem.", .{}, "Put this line in ~/.xprofile, then log out and in:\n         export QT_IM_MODULE=ibus");
+    if (!std.mem.eql(u8, facts.x_modifiers, "@im=ibus"))
+        try report.note("Old X11 apps type only English. To change that, put this line in ~/.xprofile:\n         export XMODIFIERS=@im=ibus", .{});
 }
 
 fn gather(init: std.process.Init) Facts {
@@ -174,14 +204,17 @@ fn gather(init: std.process.Init) Facts {
         .rival = findRival(io, arena),
         .gtk_module = env.get("GTK_IM_MODULE") orelse "",
         .qt_module = env.get("QT_IM_MODULE") orelse "",
+        .x_modifiers = env.get("XMODIFIERS") orelse "",
     };
 
     if (wayland.look(arena)) |look| {
         facts.desktop = nameOf(look.program);
-        facts.way = if (look.takes_keyboards) .wayland else if (look.family == .kwin) .kde else if (std.mem.eql(u8, look.program, "gnome-shell")) .ibus else .none;
+        facts.way = if (look.takes_keyboards) .wayland else if (look.family == .kwin) .kde else if (std.mem.eql(u8, look.program, "gnome-shell")) .gnome else .none;
     } else |_| if (env.get("DISPLAY") != null) {
-        facts.desktop = "X11";
-        facts.way = .ibus;
+        // GNOME has the same settings on both.
+        const gnome = std.mem.find(u8, env.get("XDG_CURRENT_DESKTOP") orelse "", "GNOME") != null;
+        facts.desktop = if (gnome) "GNOME" else "X11";
+        facts.way = if (gnome) .gnome else .x11;
     }
 
     switch (facts.way) {
@@ -194,12 +227,18 @@ fn gather(init: std.process.Init) Facts {
             const settings = Io.Dir.cwd().readFileAlloc(io, path catch return facts, arena, .limited(1 << 20)) catch return facts;
             facts.kde_chose = std.mem.find(u8, settings, "/qelem.desktop") != null;
         },
-        .ibus => {
+        .gnome, .x11 => {
             facts.ibus_runs = ibus.isRunning();
             facts.ibus_knows = if (Io.Dir.accessAbsolute(io, "/usr/share/ibus/component/qelem.xml", .{})) true else |_| false;
-            if (!std.mem.eql(u8, facts.desktop.?, "GNOME")) return facts;
-            const sources = std.process.run(arena, io, .{ .argv = &.{ "gsettings", "get", "org.gnome.desktop.input-sources", "sources" } }) catch return facts;
-            facts.gnome_added = std.mem.find(u8, sources.stdout, "'qelem'") != null;
+            const schema, const key = if (facts.way == .gnome)
+                .{ "org.gnome.desktop.input-sources", "sources" }
+            else
+                .{ "org.freedesktop.ibus.general", "preload-engines" };
+            const sources = std.process.run(arena, io, .{ .argv = &.{ "gsettings", "get", schema, key } }) catch return facts;
+            facts.added = std.mem.find(u8, sources.stdout, "'qelem'") != null;
+            // Cinnamon has a list of its own, so this one doesn't tell.
+            const cinnamon = std.mem.find(u8, env.get("XDG_CURRENT_DESKTOP") orelse "", "Cinnamon") != null;
+            if (cinnamon and !facts.added.?) facts.added = null;
         },
     }
     return facts;
@@ -254,7 +293,24 @@ fn expectReport(facts: Facts, problems: u32, wanted: []const []const u8) !void {
 test "all is well" {
     try expectReport(.{ .desktop = "niri", .way = .wayland, .keyboard = .off }, 0, &.{ "niri lets Qelem in", "types English now", "qelem toggle" });
     try expectReport(.{ .desktop = "KDE Plasma", .way = .kde, .keyboard = .on }, 0, &.{"types Amharic now"});
-    try expectReport(.{ .desktop = "GNOME", .way = .ibus, .ibus_knows = true, .ibus_runs = true, .gnome_added = true, .gtk_module = "ibus", .rival = "ibus-daemon" }, 0, &.{"Super+Space"});
+    try expectReport(.{ .desktop = "GNOME", .way = .gnome, .ibus_knows = true, .ibus_runs = true, .added = true, .gtk_module = "ibus", .rival = "ibus-daemon" }, 0, &.{"Super+Space"});
+}
+
+test "X11" {
+    const well: Facts = .{ .desktop = "X11", .way = .x11, .ibus_knows = true, .ibus_runs = true, .added = true, .gtk_module = "ibus", .qt_module = "ibus", .x_modifiers = "@im=ibus", .rival = "ibus-daemon" };
+    try expectReport(well, 0, &.{"Super+Space"});
+
+    // A login that sets nothing up.
+    try expectReport(.{ .desktop = "X11", .way = .x11, .ibus_knows = true, .added = false }, 3, &.{ "ibus-daemon --daemonize", "ibus-setup", "QT_IM_MODULE=ibus", "XMODIFIERS=@im=ibus" });
+
+    var some = well;
+    some.gtk_module = "";
+    some.x_modifiers = "";
+    some.added = null;
+    try expectReport(some, 0, &.{"Old X11 apps"});
+    some.gtk_module = "wayland";
+    some.qt_module = "fcitx";
+    try expectReport(some, 2, &.{ "GTK_IM_MODULE is set to wayland", "QT_IM_MODULE is set to fcitx", "Set it to ibus" });
 }
 
 test "no way in" {
@@ -268,7 +324,7 @@ test "the keyboard is not there" {
     try expectReport(.{ .desktop = "niri", .way = .wayland, .keyboard = .no_answer }, 1, &.{"restart qelem"});
     try expectReport(.{ .desktop = "KDE Plasma", .way = .kde }, 1, &.{"Virtual Keyboard"});
     try expectReport(.{ .desktop = "KDE Plasma", .way = .kde, .kde_chose = true }, 1, &.{"Log out and in"});
-    try expectReport(.{ .desktop = "GNOME", .way = .ibus, .gnome_added = false }, 3, &.{ "IBus isn't running", "doesn't know Qelem", "Input Sources" });
+    try expectReport(.{ .desktop = "GNOME", .way = .gnome, .added = false }, 3, &.{ "IBus isn't running", "doesn't know Qelem", "Input Sources" });
 }
 
 test "another keyboard program" {
@@ -279,7 +335,7 @@ test "another keyboard program" {
     try expectReport(.{ .desktop = "Sway", .way = .wayland, .keyboard = .on, .rival = "fcitx5" }, 0, &.{});
     // IBus only takes the keyboard on some desktops if it is told to.
     try expectReport(.{ .desktop = "Sway", .way = .wayland, .keyboard = .off, .rival = "ibus-daemon" }, 0, &.{"note"});
-    try expectReport(.{ .desktop = "GNOME", .way = .ibus, .ibus_knows = true, .ibus_runs = true, .rival = "fcitx5" }, 1, &.{"in the place of IBus"});
+    try expectReport(.{ .desktop = "GNOME", .way = .gnome, .ibus_knows = true, .ibus_runs = true, .rival = "fcitx5" }, 1, &.{"in the place of IBus"});
 }
 
 test "apps are sent elsewhere" {

@@ -325,6 +325,14 @@ def diagnosing(desk):
     astray = diagnose(desk, desk.env | {"GTK_IM_MODULE": "fcitx"})
     assert astray.returncode == 1 and "GTK_IM_MODULE is set to fcitx" in astray.stdout, astray.stdout
 
+    if desk.name == "x11":
+        bare = diagnose(desk, {k: v for k, v in desk.env.items() if k not in ("QT_IM_MODULE", "XMODIFIERS")})
+        assert bare.returncode == 1 and "QT_IM_MODULE isn't set" in bare.stdout and "XMODIFIERS=@im=ibus" in bare.stdout, bare.stdout
+        desk.ibus_list("set", "['xkb:us::eng']")
+        missing = diagnose(desk)
+        desk.ibus_list("set", "['xkb:us::eng', 'qelem']")
+        assert missing.returncode == 1 and "ibus-setup" in missing.stdout, missing.stdout
+
 
 def commands(desk):
     for command, state in (("on", "amharic"), ("on", "amharic"), ("off", "english"), ("off", "english"), ("toggle", "amharic")):
