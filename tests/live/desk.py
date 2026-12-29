@@ -110,6 +110,18 @@ DESKTOPS = {
         },
         {"COSMIC_BACKEND": "winit", "XDG_CURRENT_DESKTOP": "COSMIC"},
     ),
+    # No window manager: only an X screen, IBus and what a login sets for it.
+    "x11": (
+        ["ibus-daemon", "--xim"],
+        {},
+        {
+            "XDG_SESSION_TYPE": "x11",
+            "GSETTINGS_BACKEND": "keyfile",
+            "GTK_IM_MODULE": "ibus",
+            "QT_IM_MODULE": "ibus",
+            "XMODIFIERS": "@im=ibus",
+        },
+    ),
     # These two start the keyboard by themselves, and draw on no screen at all.
     "kwin": (
         ["kwin_wayland", "--virtual", "--width", "1280", "--height", "800", "--no-lockscreen", "--inputmethod", "%(qelem)s"],
@@ -126,7 +138,9 @@ DESKTOPS = {
         },
     ),
 }
-STARTS_QELEM = ("kwin", "gnome")
+STARTS_QELEM = ("kwin", "gnome", "x11")
+# In these Qelem is a part of IBus.
+USES_IBUS = ("gnome", "x11")
 
 # In the order of the Tab key.
 FIELDS = ("plain", "filled", "area", "password")
@@ -142,7 +156,7 @@ class Desk:
 
         read, write = os.pipe()
         display = ""
-        if name not in STARTS_QELEM and name != "hyprland":
+        if name == "x11" or name not in STARTS_QELEM and name != "hyprland":
             self.start("xvfb", ["Xvfb", "-displayfd", str(write), "-screen", "0", "1280x800x24", "-nolisten", "tcp"], {}, pass_fds=[write])
             display = ":" + os.read(read, 16).decode().strip()
         self.start("dbus", ["dbus-daemon", "--session", "--nofork", "--print-address=" + str(write)], {}, pass_fds=[write])
@@ -179,14 +193,15 @@ class Desk:
             self.start("outer", ["labwc", "-C", self.dir + "/outer"], self.env | headless)
             outer = self.wait_for(lambda: glob.glob(self.dir + "/outer/wayland-*[0-9]"), "the outer labwc")[0]
             self.env["WAYLAND_DISPLAY"] = outer
-        if name == "gnome":
+        if name in USES_IBUS:
             self.install_for_ibus()
         if name == "kwin":
             # Without a graphics card KDE draws nothing.
             del self.env["LIBGL_ALWAYS_SOFTWARE"]
             self.install_for_kwin()
         self.desktop = self.start(name, [part % names for part in command], self.env)
-        self.env["WAYLAND_DISPLAY"] = os.path.basename(self.wait_for(lambda: glob.glob(self.dir + "/run/wayland-*[0-9]"), name)[0])
+        if name != "x11":
+            self.env["WAYLAND_DISPLAY"] = os.path.basename(self.wait_for(lambda: glob.glob(self.dir + "/run/wayland-*[0-9]"), name)[0])
         if not display:
             del self.env["DISPLAY"]
 
@@ -196,13 +211,20 @@ class Desk:
             self.hands = hands.Outer(outer, (1280, 800))
         elif name == "gnome":
             self.hands = self.wait_for(lambda: self.gnome_hands(bus), "GNOME's remote desktop")
+        elif name == "x11":
+            self.hands = hands.X11(display)
+            self.hands.repeat(300, 40)
+            # IBus makes its own list when it starts for the first time.
+            self.wait_for(lambda: "xkb:us::eng" in self.ibus_list("get"), "IBus's list of keyboards")
+            self.ibus_list("set", "['xkb:us::eng', 'qelem']")
         else:
             self.hands = hands.X11(display)
             self.wait_for(self.hands.focus, "the desktop's window")
 
         self.qelem = None if name in STARTS_QELEM else self.start("qelem", [QELEM], self.env)
-        self.start("probe", [sys.executable, HERE + "/" + os.environ.get("PROBE", "probe") + ".py", self.state], self.env)
-        self.wait_for(lambda: self.read().get("focus") == "plain", "the test window")
+        self.start("probe", [sys.executable, HERE + "/" + os.environ.get("PROBE", "gtk3" if name == "x11" else "probe") + ".py", self.state], self.env)
+        # On X11 only a window manager gives a window the keyboard.
+        self.wait_for(lambda: (name != "x11" or self.hands.focus()) and self.read().get("focus") == "plain", "the test window")
 
         def key_arrives():
             # GNOME starts with its overview open, and that has a search field.
@@ -240,12 +262,17 @@ class Desk:
 
     def install_for_ibus(self):
         """What a package does. Only in a container: it changes the system."""
-        assert os.path.exists("/.dockerenv"), "GNOME is only tested in a container"
+        assert os.path.exists("/.dockerenv"), "IBus is only tested in a container"
         with open(HERE + "/../../packaging/qelem.xml") as file:
             text = file.read().replace("/usr/bin/qelem", QELEM)
         with open("/usr/share/ibus/component/qelem.xml", "w") as file:
             file.write(text)
         subprocess.run(["ibus", "write-cache", "--system"], env=self.env, check=True)
+
+    def ibus_list(self, verb, *value):
+        """The keyboards that the user picked in IBus's settings."""
+        command = ["gsettings", verb, "org.freedesktop.ibus.general", "preload-engines", *value]
+        return subprocess.run(command, env=self.env, check=True, capture_output=True, text=True).stdout
 
     def install_for_kwin(self):
         """Lets this test take pictures of the screen."""
@@ -324,8 +351,8 @@ class Desk:
             subprocess.run([QELEM, "toggle"], env=self.env, check=True)
         else:
             self.tap(CODES[" "], SUPER)
-        # GNOME asks IBus to switch, and IBus asks Qelem.
-        time.sleep(0.5 if self.name == "gnome" else 0.15)
+        # IBus is asked to switch, and then asks Qelem.
+        time.sleep(0.5 if self.name in USES_IBUS else 0.15)
 
     def expect(self, field, text, pending=""):
         def right():

@@ -8,14 +8,14 @@ would send them. `all.sh` runs every desktop in a container.
 What it reads from the environment:
 
     QELEM=file         the program to test, instead of zig-out/bin/qelem
-    PROBE=chromium     types into Chromium instead of a GTK window
+    PROBE=chromium     types into Chromium instead of a GTK window (GTK 3 on X11)
     PICTURES=folder    keeps pictures of the sign
     LOGS=1             prints what every program had to say
     XTST=file          where libXtst is, if it isn't installed
 """
 import glob, json, os, subprocess, sys, tempfile, time
 
-from desk import BACKSPACE, CODES, CTRL, ENTER, HERE, KP_ENTER, QELEM, SHIFT, STARTS_QELEM, TAB, Desk
+from desk import BACKSPACE, CODES, CTRL, ENTER, HERE, KP_ENTER, QELEM, SHIFT, STARTS_QELEM, TAB, USES_IBUS, Desk
 
 
 def english(desk):
@@ -85,7 +85,8 @@ def filled_field_stays(desk):
     time.sleep(0.3)
     desk.expect("filled", "500")
     desk.type("l")
-    desk.expect("filled", "", "ል")
+    # GTK 3 keeps what was selected until the letter is finished.
+    desk.expect("filled", "500" if desk.name == "x11" else "", "ል")
     desk.type("a ")
     desk.expect("filled", "ላ ")
     desk.toggle()
@@ -395,11 +396,37 @@ def stops_cleanly(desk):
         desk.revive_qelem()
 
 
+def old_app(desk):
+    """An X11 app without a toolkit. A letter shows up there once it is finished."""
+    path = desk.dir + "/xlib.json"
+
+    def read():
+        try:
+            with open(path) as file:
+                return json.load(file)
+        except FileNotFoundError:
+            return {}
+
+    app = desk.start("xlib", [sys.executable, HERE + "/xlib.py", path], desk.env)
+    desk.wait_for(lambda: desk.hands.focus() and read().get("focus"), "the old app")
+    desk.type("ok ")
+    desk.toggle()
+    desk.type("selam nachu l")
+    desk.toggle()
+    desk.type("ok")
+    desk.wait_for(lambda: read()["text"] == "ok ሰላም ናችሁ ልok", "the text, but got " + str(read()), 1.5)
+    app.kill()
+    app.wait()
+    os.remove(path)
+    desk.wait_for(desk.hands.focus, "the test window")
+    time.sleep(0.3)
+
+
 def desktop_dies(desk):
     """Qelem ends too, so the next one can start. It once hung on KDE."""
     desk.toggle()
     desk.type("l")
-    name = {"kwin": "kwin_wayland"}.get(desk.name)
+    name = {"kwin": "kwin_wayland", "x11": "ibus-daemon"}.get(desk.name)
     if name:
         subprocess.run(["pkill", "-KILL", "-x", name], check=True)
         gone = lambda: subprocess.run(["pgrep", "-x", "qelem"], capture_output=True).returncode == 1
@@ -413,7 +440,7 @@ def desktop_dies(desk):
 
 TESTS = [english, words, switching_finishes_the_letter, backspace, held_backspace, held_letter, filled_field_stays, quick_tabs,
          letter_stays_behind, clicking_away, keys_while_the_focus_moves, password, shortcuts, instant_shortcuts, enter_after_letter, fast_typing, many_switches, killed, second_one_waits,
-         diagnosing, commands, sign, tray, stops_cleanly, desktop_dies]
+         diagnosing, commands, sign, tray, old_app, stops_cleanly, desktop_dies]
 
 
 def main():
@@ -427,8 +454,11 @@ def main():
         for test in [by_name[name] for name in wanted] or TESTS:
             if name in STARTS_QELEM and test is second_one_waits:
                 continue
-            # There Qelem is a part of IBus, and GNOME shows the language.
-            if name == "gnome" and test in (commands, sign, tray, stops_cleanly, desktop_dies):
+            # There Qelem is a part of IBus, which switches and shows the language.
+            if name in USES_IBUS and test in (commands, sign, tray, stops_cleanly):
+                continue
+            # Only these can lose IBus alone, or have apps that use XIM.
+            if name == "gnome" and test is desktop_dies or name != "x11" and test is old_app:
                 continue
             try:
                 if name == "kwin" and test is desktop_dies and stops_cleanly.__name__ in ran:

@@ -5,7 +5,7 @@
 #     docker build -t qelem-hyprland -f tests/live/Dockerfile.hyprland tests/live
 #     zig build && tests/live/all.sh [DESKTOP...]
 cd "$(dirname "$0")/../.." || exit 1
-[ $# -gt 0 ] || set -- niri sway labwc wayfire cosmic hyprland kwin gnome
+[ $# -gt 0 ] || set -- niri sway labwc wayfire cosmic hyprland kwin gnome x11
 
 logs=$(mktemp -d)
 printf '%s\n' "$@" | xargs -P 2 -I NAME sh -c '

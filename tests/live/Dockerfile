@@ -5,7 +5,7 @@ FROM $BASE
 RUN dnf -y --setopt=install_weak_deps=False --setopt=keepcache=False install \
         niri sway labwc wayfire cosmic-comp kwin gnome-shell ibus \
         xorg-x11-server-Xvfb libXtst mesa-dri-drivers dbus-daemon \
-        gtk4 python3-gobject \
+        gtk4 gtk3 ibus-gtk3 python3-gobject \
     && dnf clean all
 
 # They ask for a higher priority, which a container may not give.

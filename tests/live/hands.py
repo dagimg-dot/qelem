@@ -4,7 +4,7 @@ import ctypes, ctypes.util, os, socket, struct, time
 
 
 class X11:
-    """For a desktop that runs in a window on an X screen."""
+    """For an X screen, and a desktop that runs in a window on one."""
 
     def __init__(self, display):
         self.x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
@@ -30,6 +30,12 @@ class X11:
                 found = True
         self.x11.XSync(self.display, 0)
         return found
+
+    def repeat(self, delay, interval):
+        """How held keys repeat, in milliseconds."""
+        every_keyboard = 0x100
+        self.x11.XkbSetAutoRepeatRate(self.display, every_keyboard, delay, interval)
+        self.x11.XFlush(self.display)
 
     def picture(self, x, y, width, height):
         """What is on the screen there: four bytes for each pixel."""
