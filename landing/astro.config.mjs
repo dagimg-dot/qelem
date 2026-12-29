@@ -5,8 +5,7 @@ const latin = [
 ];
 
 export default defineConfig({
-	// Netlify and most hosts give the address. Without one the page leaves out its canonical link.
-	site: process.env.SITE ?? process.env.URL,
+	site: "https://tryqelem.netlify.app",
 	devToolbar: { enabled: false },
 	build: { inlineStylesheets: "always" },
 	fonts: [

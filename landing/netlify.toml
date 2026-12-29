@@ -1,0 +1,18 @@
+# tryqelem.netlify.app takes manual deploys only: Netlify has no Zig, which qelem.wasm needs, so
+# `bun run deploy` builds here and uploads dist.
+[build]
+  publish = "dist"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    X-Frame-Options = "DENY"
+
+# Astro fingerprints these file names, so they can be cached for good.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
