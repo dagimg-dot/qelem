@@ -12,20 +12,25 @@ import Weave from "../components/Weave.astro";
 import { links, meta } from "../site";
 
 const data = {
-	"@type": "SoftwareApplication",
-	name: meta.name,
-	alternateName: "ቀለም",
-	description: meta.description,
-	url: Astro.site,
-	image: new URL(meta.ogImage, Astro.site),
-	applicationCategory: "UtilitiesApplication",
-	operatingSystem: "Linux",
-	inLanguage: ["am", "en"],
-	downloadUrl: `${links.repo}/releases/latest`,
-	license: links.license,
-	isAccessibleForFree: true,
-	offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
-	sameAs: links.repo,
+	"@graph": [
+		{ "@type": "WebSite", name: meta.name, alternateName: ["ቀለም", "Qelem Amharic keyboard"], url: Astro.site },
+		{
+			"@type": "SoftwareApplication",
+			name: meta.name,
+			alternateName: "ቀለም",
+			description: meta.description,
+			url: Astro.site,
+			image: new URL(meta.ogImage, Astro.site),
+			applicationCategory: "UtilitiesApplication",
+			operatingSystem: "Linux",
+			inLanguage: ["am", "en"],
+			downloadUrl: `${links.repo}/releases/latest`,
+			license: links.license,
+			isAccessibleForFree: true,
+			offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+			sameAs: links.repo,
+		},
+	],
 };
 ---
 
