@@ -18,7 +18,16 @@ export const guide = {
 	path: "/type-amharic-on-linux/",
 	title: "How to type Amharic on Linux · Qelem",
 	description:
-		"Type Amharic on Ubuntu, Fedora, Debian or Arch with an English keyboard. Setup for GNOME, KDE Plasma, Hyprland, Sway, niri and X11, and how it compares to IBus and Keyman.",
+		"Type Amharic on Ubuntu, Fedora, Debian or Arch with an English keyboard. Setup for GNOME, KDE, Hyprland, Sway and X11, and how it compares to IBus and Keyman.",
+};
+
+export const online = {
+	path: "/type-amharic-online/",
+	title: "Amharic keyboard online: type with English letters · Qelem",
+	description:
+		"Free online Amharic keyboard (የአማርኛ ኪቦርድ). Type selam with English letters, get ሰላም, and copy it. With every letter, mark and Ge'ez number.",
+	image: "/og-online.png",
+	imageAlt: "The online keyboard with ሰላም typed on it. The keys that make the next letter are white.",
 };
 
 export const installCmd =

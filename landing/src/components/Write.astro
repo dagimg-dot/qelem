@@ -1,0 +1,576 @@
+---
+import { type } from "../lib/build-engine";
+import { capitals, rows } from "../lib/letters";
+
+/** Wide keys, by how many of the board's 24 columns they take. The others take two. */
+const wide: Record<string, { name: string; short?: string; span: number }> = {
+	Backspace: { name: "Backspace", short: "Del", span: 4 },
+	Enter: { name: "Enter", span: 3 },
+	Shift: { name: "Shift", span: 4 },
+	" ": { name: "Space", span: 16 },
+};
+const board = [
+	[...rows[0], "Backspace"],
+	[...rows[1], "'", "Enter"],
+	["Shift", ...rows[2], ",", ".", ";"],
+	["`", "-", " ", "?", "*"],
+];
+---
+
+<section class="write" id="write">
+	<h1><label for="text">Type Amharic online with English letters</label></h1>
+
+	<div class="sheet">
+		<textarea
+			id="text"
+			lang="am"
+			placeholder="Type selam to get ሰላም"
+			autocomplete="off"
+			autocapitalize="none"
+			autocorrect="off"
+			spellcheck="false"
+		></textarea>
+		<div class="tools">
+			<p>
+				<kbd>Esc</kbd>
+				<span class="on">switches to English</span><span class="off">switches to Amharic</span>
+			</p>
+			<button class="button quiet" type="button" data-do="clear" disabled>Clear</button>
+			<button class="button copy" type="button" data-do="copy" disabled>Copy</button>
+		</div>
+	</div>
+
+	<p class="how">Press a consonant, then a vowel. White keys change the letter you just typed.</p>
+
+	<div class="board" role="group" aria-label="Keyboard">
+		{
+			board.map((row) => (
+				<div class="row">
+					{row.map((key) => {
+						const special = wide[key];
+						const capital = capitals.includes(key.toUpperCase()) && /[a-z]/.test(key) && type(key.toUpperCase()).text;
+						return (
+							<button
+								class:list={["key", { special }]}
+								type="button"
+								tabindex="-1"
+								data-key={key}
+								aria-label={special?.name ?? key}
+								aria-pressed={key === "Shift" ? "false" : undefined}
+								style={special && `grid-column-end: span ${special.span}`}
+							>
+								{special ? (
+									<>
+										<span class:list={{ long: special.short }}>{special.name}</span>
+										{special.short && <span class="short">{special.short}</span>}
+									</>
+								) : (
+									<>
+										<span>{key}</span>
+										<b lang="am">{type(key).text}</b>
+										{capital && <i lang="am">{capital}</i>}
+									</>
+								)}
+							</button>
+						);
+					})}
+				</div>
+			))
+		}
+	</div>
+</section>
+
+<!-- Keeps the text in sight while the guide below is read. -->
+<div class="strip" inert>
+	<a href="#write" aria-label="Back to the text"><span lang="am"></span></a>
+	<button class="button copy" type="button" data-do="copy">Copy</button>
+</div>
+
+<script>
+	import { Editor } from "../lib/editor";
+	import { engine } from "../lib/engine";
+	import { isOn, onChange, setOn } from "../lib/power";
+
+	const root = document.querySelector<HTMLElement>(".write")!;
+	const area = root.querySelector("textarea")!;
+	const strip = document.querySelector<HTMLElement>(".strip")!;
+	const tail = strip.querySelector("span")!;
+	const caps = [...root.querySelectorAll<HTMLButtonElement>(".key:not(.special)")];
+	const keyOf = (name: string) => root.querySelector<HTMLButtonElement>(`[data-key="${name}"]`)!;
+	const shiftKey = keyOf("Shift");
+	const clear = root.querySelector<HTMLButtonElement>('[data-do="clear"]')!;
+	const copies = document.querySelectorAll<HTMLButtonElement>('[data-do="copy"]');
+	const letters = [...document.querySelectorAll<HTMLElement>("[data-letter]")];
+	/** Some letters are in the guide twice, so the keys decide and the letter only helps out. */
+	const inGuide = () =>
+		letters.find((letter) => letter.dataset.keys === editor.held) ??
+		letters.find((letter) => letter.dataset.letter === editor.pending);
+
+	const qelem = await engine();
+	const editor = new Editor(area, qelem, draw);
+
+	let shift = false;
+	/** The text that is safe to lose: it was copied. */
+	let copied = "";
+	/** Whether Clear was the last thing done, so it can be taken back. */
+	let cleared = false;
+	let lit: HTMLElement | undefined;
+
+	function draw() {
+		const text = area.value;
+		if (text !== "") cleared = false;
+		clear.textContent = cleared ? "Undo" : "Clear";
+		clear.disabled = text === "" && !cleared;
+		for (const copy of copies) copy.disabled = text === "";
+		area.dataset.size = text.length < 60 && !text.includes("\n") ? "large" : text.length < 240 ? "medium" : "small";
+
+		tail.textContent = text.slice(-120).replace(/\s+/g, " ");
+		showStrip();
+
+		for (const cap of caps) {
+			const small = cap.dataset.key!;
+			const key = shift ? small.toUpperCase() : small;
+			const next = isOn() ? qelem.peek(key) : { done: "", pending: "", text: key };
+			// It joins the letter when nothing is finished first and the letter is another one afterwards.
+			const joins = editor.held !== "" && next.done === "" && next.pending !== "" && next.pending !== editor.pending;
+			const letter = next.pending || key;
+			cap.classList.toggle("joins", joins);
+			cap.classList.toggle("bare", letter === key);
+			cap.querySelector("span")!.textContent = key;
+			cap.querySelector("b")!.textContent = letter;
+		}
+
+		lit?.classList.remove("now");
+		lit = editor.pending ? inGuide() : undefined;
+		lit?.classList.add("now");
+	}
+
+	function setShift(on: boolean) {
+		if (on === shift) return;
+		shift = on;
+		shiftKey.setAttribute("aria-pressed", String(on));
+		root.classList.toggle("shifted", on);
+		draw();
+	}
+
+	function press(name: string) {
+		if (name === "Shift") return setShift(!shift);
+		if (name === "Backspace") return editor.erase();
+		if (name === "Enter") return editor.insert("\n");
+		editor.press(shift ? name.toUpperCase() : name);
+		setShift(false);
+	}
+
+	// The board never takes the focus. On a phone that would open the other keyboard.
+	root.querySelector(".board")!.addEventListener("pointerdown", (event) => event.preventDefault());
+	root.querySelector(".board")!.addEventListener("click", (event) => {
+		const key = (event.target as Element).closest<HTMLElement>("[data-key]");
+		if (key) press(key.dataset.key!);
+	});
+
+	// Everything in the guide that shows its keys can be clicked to type it.
+	document.addEventListener("click", (event) => {
+		const example = (event.target as Element).closest<HTMLElement>("[data-keys]");
+		if (!example) return;
+		setOn(true, document.querySelector(".tray"));
+		editor.finish();
+		const before = area.value.slice(0, area.selectionStart);
+		if ("word" in example.dataset && /\S$/.test(before)) editor.press(" ");
+		editor.press(example.dataset.keys!);
+	});
+
+	addEventListener("keydown", (event) => {
+		if (event.key === "Shift") setShift(true);
+		if (event.key === "Escape") return setOn(!isOn(), document.querySelector(".tray"));
+		if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+
+		keyOf(CSS.escape(event.key.length === 1 ? event.key.toLowerCase() : event.key))?.classList.add("down");
+		// Typing anywhere goes to the text.
+		if (event.key.length !== 1 || event.key === " ") return;
+		if ((event.target as Element).closest("input, textarea, select, [contenteditable]")) return;
+		area.focus({ preventScroll: true });
+	});
+	addEventListener("keyup", (event) => {
+		if (event.key === "Shift") setShift(false);
+		for (const key of root.querySelectorAll(".key.down")) key.classList.remove("down");
+	});
+	document.addEventListener("selectionchange", () => editor.caretMoved());
+	area.addEventListener("selectionchange", () => editor.caretMoved());
+	onChange(() => {
+		editor.finish();
+		draw();
+	});
+
+	let inView = true;
+	function showStrip() {
+		const shown = !inView && area.value !== "";
+		strip.classList.toggle("shown", shown);
+		strip.inert = !shown;
+	}
+	new IntersectionObserver(([entry]) => {
+		inView = entry.isIntersecting;
+		showStrip();
+	}).observe(root.querySelector(".sheet")!);
+
+	clear.addEventListener("click", () => {
+		if (cleared) editor.undo();
+		else {
+			cleared = true;
+			editor.clear();
+		}
+		area.focus({ preventScroll: true });
+	});
+	for (const copy of copies) {
+		copy.addEventListener("click", async () => {
+			try {
+				await navigator.clipboard.writeText(area.value);
+				copied = area.value;
+				copy.textContent = "Copied";
+			} catch {
+				copy.textContent = "Can't copy";
+			}
+			setTimeout(() => (copy.textContent = "Copy"), 1600);
+		});
+	}
+
+	// Nothing is stored, so a longer text would be gone.
+	addEventListener("beforeunload", (event) => {
+		if (area.value.length > 40 && area.value !== copied) event.preventDefault();
+	});
+
+	if (matchMedia("(pointer: fine)").matches && !location.hash) area.focus({ preventScroll: true });
+	draw();
+</script>
+
+<style>
+	.write {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		max-width: 1560px;
+		/* With the 80px of the header it fills the window. */
+		min-height: calc(max(100dvh, 680px) - 80px);
+		margin-inline: auto;
+		padding: 0 var(--gutter) 28px;
+	}
+
+	h1 {
+		font-size: clamp(26px, 2.9vw, 44px);
+		line-height: 1.1;
+		letter-spacing: -0.02em;
+	}
+
+	.sheet {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		min-height: 220px;
+		margin-top: 16px;
+		border-radius: var(--radius);
+		background: var(--ink);
+		color: var(--ground);
+	}
+
+	.sheet:focus-within {
+		box-shadow: 0 0 0 4px var(--line);
+	}
+
+	textarea {
+		flex: 1;
+		width: 100%;
+		min-height: 0;
+		padding: 20px 24px 0;
+		border: 0;
+		outline: 0;
+		background: none;
+		color: inherit;
+		caret-color: currentColor;
+		font: inherit;
+		line-height: 1.35;
+		resize: none;
+		scrollbar-width: thin;
+		scrollbar-color: currentColor transparent;
+	}
+
+	textarea[data-size="medium"] {
+		font-size: clamp(26px, 2.6vw, 40px);
+	}
+
+	textarea,
+	textarea[data-size="large"] {
+		font-size: clamp(32px, 4.4vw, 68px);
+	}
+
+	textarea[data-size="small"] {
+		font-size: clamp(20px, 1.7vw, 26px);
+	}
+
+	textarea::placeholder {
+		color: inherit;
+		opacity: 1;
+		font-size: clamp(22px, 2.2vw, 34px);
+	}
+
+	textarea::selection {
+		background: var(--ground);
+		color: var(--ink);
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 12px;
+	}
+
+	.tools .button {
+		min-height: 44px;
+		padding-inline: 14px;
+	}
+
+	.tools p {
+		margin-right: auto;
+		padding-left: 12px;
+		font-size: 16px;
+	}
+
+	.tools kbd {
+		margin-right: 6px;
+		font-family: var(--mono);
+		font-size: 13px;
+	}
+
+	.copy {
+		min-width: 104px;
+		background: var(--ground);
+		color: var(--ink);
+	}
+
+	.tools .copy {
+		padding-inline: 20px;
+	}
+
+	.button:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+
+	.sheet :focus-visible:not(textarea),
+	.strip :focus-visible {
+		outline-color: var(--ground);
+		outline-offset: -5px;
+	}
+
+	:global([data-qelem="on"]) .off,
+	:global([data-qelem="off"]) .on {
+		display: none;
+	}
+
+	.how {
+		margin-top: 16px;
+	}
+
+	:global([data-qelem="off"]) .how {
+		visibility: hidden;
+	}
+
+	.board {
+		display: grid;
+		gap: 6px;
+		margin-top: 10px;
+		user-select: none;
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: repeat(24, minmax(0, 1fr));
+		gap: 6px;
+	}
+
+	.key {
+		position: relative;
+		grid-column-end: span 2;
+		display: grid;
+		place-items: center;
+		height: clamp(48px, 7.4vh, 78px);
+		border-radius: var(--radius);
+		background: var(--well);
+		transition:
+			transform 120ms var(--ease),
+			background-color 120ms var(--ease),
+			color 120ms var(--ease);
+	}
+
+	.row:nth-child(2) .key:first-child {
+		grid-column-start: 2;
+	}
+
+	.key span {
+		position: absolute;
+		top: 5px;
+		left: 10px;
+		font-size: 16px;
+		font-weight: 560;
+	}
+
+	.key b {
+		font-size: clamp(24px, 4vh, 40px);
+		font-weight: 400;
+		line-height: 1;
+	}
+
+	/* What Shift makes of the key, where a keyboard prints it. */
+	.key i {
+		position: absolute;
+		top: 6px;
+		right: 9px;
+		font-size: 18px;
+		font-style: normal;
+		line-height: 1;
+	}
+
+	.shifted .key i,
+	:global([data-qelem="off"]) .key i,
+	.bare span {
+		visibility: hidden;
+	}
+
+	.special span {
+		position: static;
+	}
+
+	.short {
+		display: none;
+	}
+
+	@media (hover: hover) {
+		.key:hover {
+			box-shadow: inset 0 0 0 2px var(--ink);
+		}
+
+		.tools .quiet:hover:enabled {
+			text-decoration: underline;
+		}
+	}
+
+	.key.joins,
+	.key[aria-pressed="true"] {
+		background: var(--ink);
+		color: var(--ground);
+	}
+
+	.key:active,
+	.key.down {
+		transform: scale(0.95);
+	}
+
+	.strip {
+		position: fixed;
+		inset: auto var(--gutter) 16px;
+		z-index: var(--over-page);
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		max-width: calc(1560px - var(--gutter) * 2);
+		margin-inline: auto;
+		padding: 8px;
+		border-radius: var(--radius);
+		background: var(--ink);
+		color: var(--ground);
+		box-shadow: 0 10px 40px rgb(60 8 0 / 0.35);
+		visibility: hidden;
+		transform: translateY(calc(100% + 24px));
+		transition:
+			transform 260ms var(--ease),
+			visibility 260ms;
+	}
+
+	.strip.shown {
+		visibility: visible;
+		transform: none;
+	}
+
+	/* The end of the text is what was just typed. */
+	.strip a {
+		flex: 1;
+		display: flex;
+		justify-content: flex-end;
+		min-width: 0;
+		overflow: hidden;
+		padding-left: 14px;
+		font-size: 28px;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.strip a span {
+		/* Starts at the left as long as it fits. */
+		margin-right: auto;
+	}
+
+	@media (max-width: 860px) {
+		.write {
+			min-height: calc(max(100dvh, 620px) - 76px);
+			padding-bottom: 16px;
+		}
+
+		.sheet {
+			margin-top: 12px;
+		}
+
+		textarea {
+			padding: 14px 16px 0;
+		}
+
+		.tools {
+			padding: 8px;
+		}
+
+		.key i,
+		.long {
+			display: none;
+		}
+
+		.tools p {
+			visibility: hidden;
+		}
+
+		.short {
+			display: inline;
+		}
+
+		.how {
+			margin-top: 12px;
+			font-size: 16px;
+		}
+
+		.board,
+		.row {
+			gap: 4px;
+		}
+
+		.key {
+			height: 50px;
+			border-radius: 8px;
+		}
+
+		.key span {
+			top: 2px;
+			left: 5px;
+			font-size: 12px;
+		}
+
+		.key b {
+			margin-top: 10px;
+			font-size: 21px;
+		}
+
+		.bare b {
+			margin-top: 0;
+		}
+
+		.special span {
+			font-size: 13px;
+		}
+	}
+</style>

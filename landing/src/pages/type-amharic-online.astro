@@ -1,0 +1,106 @@
+---
+import Base from "../layouts/Base.astro";
+import Fidel from "../components/Fidel.astro";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import Spelling from "../components/Spelling.astro";
+import Tray from "../components/Tray.astro";
+import Weave from "../components/Weave.astro";
+import Write from "../components/Write.astro";
+import { breadcrumbs, faq } from "../lib/schema";
+import { typingQuestions } from "../questions";
+import { guide, online } from "../site";
+
+const data = {
+	"@graph": [
+		{
+			"@type": "WebApplication",
+			name: "Qelem online",
+			alternateName: ["Amharic keyboard online", "የአማርኛ ኪቦርድ"],
+			description: online.description,
+			url: new URL(online.path, Astro.site),
+			image: new URL(online.image, Astro.site),
+			applicationCategory: "UtilitiesApplication",
+			operatingSystem: "Any",
+			browserRequirements: "Needs JavaScript and WebAssembly",
+			inLanguage: ["am", "en"],
+			isAccessibleForFree: true,
+			offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+		},
+		faq(typingQuestions),
+		breadcrumbs("Type Amharic online", online.path, Astro.site),
+	],
+};
+---
+
+<Base title={online.title} description={online.description} image={online.image} imageAlt={online.imageAlt} data={data}>
+	<Tray />
+	<Header wrap />
+	<main>
+		<Write />
+		<Fidel />
+		<Spelling />
+		<section class="section" id="questions">
+			<div class="wrap">
+				<h2>Questions</h2>
+				<div class="questions">
+					{
+						typingQuestions.map(({ ask, answer }) => (
+							<details>
+								<summary>{ask}</summary>
+								<p>{answer}</p>
+							</details>
+						))
+					}
+				</div>
+			</div>
+		</section>
+		<Weave as="band" />
+		<section class="section">
+			<div class="wrap">
+				<h2>Type like this in every app.</h2>
+				<p class="lead">
+					On Linux, Qelem brings these keys to your browser, your chats and your documents. What you type here or there
+					is never stored or sent.
+				</p>
+				<div class="ways">
+					<a class="button full" href="/#install">Install Qelem</a>
+					<a class="button line" href={guide.path}>Read the guide</a>
+				</div>
+			</div>
+		</section>
+	</main>
+	<Footer />
+</Base>
+
+<style>
+	.questions {
+		max-width: 920px;
+		margin-top: clamp(24px, 3vw, 40px);
+	}
+
+	details + details {
+		border-top: 1px solid var(--line);
+	}
+
+	summary {
+		padding-block: 18px;
+		font-size: clamp(20px, 1.7vw, 26px);
+		font-weight: 560;
+		line-height: 1.3;
+		cursor: pointer;
+	}
+
+	details p {
+		max-width: 62ch;
+		/* Under the question, past its arrow. */
+		padding: 0 0 24px calc(clamp(20px, 1.7vw, 26px) * 1.06);
+	}
+
+	.ways {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-top: 32px;
+	}
+</style>

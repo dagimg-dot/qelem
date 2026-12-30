@@ -14,9 +14,11 @@ export interface Key {
 
 export const rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 
-const vowels = ["e", "u", "i", "a", "ee", "", "o", "ua"];
+export const vowels = ["e", "u", "i", "a", "ee", "", "o", "ua"];
 /** Capitals that type another letter than the small one. */
-const capitals = "TCNSPHZK";
+export const capitals = "TCNSPHZK";
+/** The keys of every consonant, in the order children learn them. */
+export const consonants = "h l H m ss r s x q b v t c hh n N k K w z Z y d j g T C P S SS f p".split(" ");
 /** More spellings that only some keys have. */
 const more: Record<string, string[]> = {
 	s: ["ss"],

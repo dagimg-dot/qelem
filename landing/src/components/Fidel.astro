@@ -1,0 +1,176 @@
+---
+/** Every letter and the keys for it. Write.astro types what is clicked, and lights the letter being typed. */
+import { type } from "../lib/build-engine";
+import { consonants, vowels } from "../lib/letters";
+
+const letter = (keys: string) => {
+	const { text } = type(keys);
+	// Two letters mean that these keys don't go together.
+	return [...text].length === 1 ? text : "";
+};
+const half = consonants.length / 2;
+const halves = [consonants.slice(0, half), consonants.slice(half)];
+
+const alone = ["a", "u", "i", "A", "E", "e", "o", "ea", "ae", "uu", "ii", "aa", "EE", "ee", "oo"];
+const rare = ["goo", "koo", "qWu"];
+---
+
+<section class="section" id="letters">
+	<div class="wrap">
+		<h2>Find any letter.</h2>
+		<p class="lead">Press the keys on its left, then the ones above it. The column with no keys needs no vowel. Click a letter to type it.</p>
+
+		<div class="halves">
+			{
+				halves.map((rows) => (
+					<table>
+						<thead>
+							<tr>
+								<td />
+								{vowels.map((vowel) => (
+									<th scope="col">{vowel || <span class="hidden">no vowel</span>}</th>
+								))}
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map((row) => (
+								<tr>
+									<th scope="row">{row}</th>
+									{vowels.map((vowel) => {
+										const text = letter(row + vowel);
+										return text ? (
+											<td lang="am" data-letter={text} data-keys={row + vowel}>
+												{text}
+											</td>
+										) : (
+											<td />
+										);
+									})}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				))
+			}
+		</div>
+
+		<h3>Vowels by themselves, and three rare letters</h3>
+		<ul>
+			{
+				[...alone, ...rare].map((keys) => (
+					<li>
+						<button type="button" data-letter={letter(keys)} data-keys={keys}>
+							<b lang="am">{letter(keys)}</b>
+							<kbd>{keys}</kbd>
+						</button>
+					</li>
+				))
+			}
+		</ul>
+	</div>
+</section>
+
+<style>
+	.halves {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 0 clamp(32px, 5vw, 88px);
+		margin-top: clamp(32px, 4vw, 56px);
+	}
+
+	table {
+		width: 100%;
+		table-layout: fixed;
+		border-spacing: 0;
+		text-align: center;
+	}
+
+	th {
+		padding: 0;
+		font-family: var(--mono);
+		font-size: 15px;
+		font-weight: 400;
+	}
+
+	thead th {
+		height: 40px;
+	}
+
+	td[lang] {
+		height: 54px;
+		padding: 0;
+		border-radius: var(--radius);
+		font-size: clamp(26px, 2.3vw, 36px);
+		line-height: 1;
+		cursor: pointer;
+		user-select: none;
+	}
+
+	tbody th {
+		border-radius: var(--radius);
+	}
+
+	tr:has(:global(.now)) th {
+		background: var(--well);
+	}
+
+	h3 {
+		margin-top: 56px;
+		font-size: clamp(22px, 2vw, 28px);
+	}
+
+	ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+		gap: 8px;
+		margin-top: 20px;
+	}
+
+	button {
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		width: 100%;
+		padding: 10px 4px;
+		border-radius: var(--radius);
+	}
+
+	b {
+		font-size: clamp(32px, 3vw, 44px);
+		font-weight: 400;
+	}
+
+	kbd {
+		font-family: var(--mono);
+		font-size: 15px;
+	}
+
+	@media (hover: hover) {
+		td[lang]:hover,
+		button:hover {
+			background: var(--well);
+		}
+	}
+
+	td.now,
+	button.now {
+		background: var(--ink);
+		color: var(--ground);
+	}
+
+	@media (max-width: 860px) {
+		.halves {
+			grid-template-columns: 1fr;
+			gap: 12px;
+		}
+
+		td[lang] {
+			height: 46px;
+			border-radius: 8px;
+		}
+
+		tbody th {
+			border-radius: 8px;
+		}
+	}
+</style>

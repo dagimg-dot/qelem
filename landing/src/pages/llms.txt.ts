@@ -1,6 +1,8 @@
 import type { APIRoute } from "astro";
-import { questions } from "../questions";
-import { desktops, guide, installCmd, links, meta } from "../site";
+import { type } from "../lib/build-engine";
+import { consonants, vowels } from "../lib/letters";
+import { questions, typingQuestions } from "../questions";
+import { desktops, guide, installCmd, links, meta, online } from "../site";
 
 /** The site in plain text, for AI assistants: https://llmstxt.org */
 export const GET: APIRoute = ({ site }) => {
@@ -8,7 +10,12 @@ export const GET: APIRoute = ({ site }) => {
 		const lines = steps.map(({ text, code }, i) => `${i + 1}. ${text}${code ? `\n\n${code.replace(/^/gm, "       ")}\n` : ""}`);
 		return `### ${name}${also ? ` (${also})` : ""}\n\n${lines.join("\n")}`;
 	});
-	const answers = questions.map(({ ask, answer }) => `### ${ask}\n\n${answer}`);
+	const letters = consonants.map((consonant) => {
+		const forms = vowels.map((vowel) => `${consonant + vowel} ${type(consonant + vowel).text}`);
+		// Two letters mean that these keys don't go together.
+		return `- ${forms.filter((form) => [...form.split(" ")[1]].length === 1).join(", ")}`;
+	});
+	const answers = [...typingQuestions, ...questions].map(({ ask, answer }) => `### ${ask}\n\n${answer}`);
 
 	return new Response(`# ${meta.name}
 
@@ -16,6 +23,7 @@ export const GET: APIRoute = ({ site }) => {
 
 Install: \`${installCmd}\`
 
+- [Type Amharic online](${new URL(online.path, site)}): an Amharic keyboard in the browser, with every letter and how to spell it
 - [How to type Amharic on Linux](${new URL(guide.path, site)}): setup, spelling and other ways to do it
 - [Source code](${links.repo}): MIT license
 - [Report a problem](${links.issues})
@@ -23,6 +31,12 @@ Install: \`${installCmd}\`
 ## Setup
 
 ${setup.join("\n\n")}
+
+## Spelling
+
+Every letter and the English keys that type it, in Qelem and on the online keyboard.
+
+${letters.join("\n")}
 
 ## Questions
 

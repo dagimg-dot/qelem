@@ -2,10 +2,11 @@
 import Base from "../layouts/Base.astro";
 import Code from "../components/Code.astro";
 import Footer from "../components/Footer.astro";
-import Mark from "../components/Mark.astro";
+import Header from "../components/Header.astro";
 import { type } from "../lib/build-engine";
+import { breadcrumbs, faq } from "../lib/schema";
 import { questions } from "../questions";
-import { desktops, guide, installCmd, links } from "../site";
+import { desktops, guide, installCmd, links, online } from "../site";
 
 const forms = ["le", "lu", "li", "la", "lE", "l", "lo", "lua"];
 
@@ -32,23 +33,21 @@ const others = [
 ];
 
 const data = {
-	"@type": "FAQPage",
-	name: "How to type Amharic on Linux",
-	description: guide.description,
-	url: new URL(guide.path, Astro.site),
-	inLanguage: "en",
-	mainEntity: questions.map(({ ask, answer }) => ({
-		"@type": "Question",
-		name: ask,
-		acceptedAnswer: { "@type": "Answer", text: answer },
-	})),
+	"@graph": [
+		{
+			...faq(questions),
+			name: "How to type Amharic on Linux",
+			description: guide.description,
+			url: new URL(guide.path, Astro.site),
+			inLanguage: "en",
+		},
+		breadcrumbs("How to type Amharic on Linux", guide.path, Astro.site),
+	],
 };
 ---
 
 <Base title={guide.title} description={guide.description} data={data}>
-	<header class="wrap">
-		<a class="brand" href="/"><Mark size={30} /> Qelem</a>
-	</header>
+	<Header wrap />
 
 	<main class="wrap">
 		<h1>How to type Amharic on Linux</h1>
@@ -84,7 +83,10 @@ const data = {
 		<p>If Amharic doesn't work afterwards, run <code>qelem diagnose</code>. It finds the reason and says how to fix it.</p>
 
 		<h2>Spell the letters</h2>
-		<p>Press a consonant, then its vowel. These are all the forms of <span lang="am">ል</span>:</p>
+		<p>
+			Press a consonant, then its vowel. You can <a href={online.path}>try it online</a>, where every letter is listed.
+			These are all the forms of <span lang="am">ል</span>:
+		</p>
 		<ul class="letters">
 			{forms.map((keys) => <li><b lang="am">{type(keys).text}</b><kbd>{keys}</kbd></li>)}
 		</ul>
@@ -126,21 +128,6 @@ const data = {
 </Base>
 
 <style>
-	header {
-		display: flex;
-		align-items: center;
-		height: 80px;
-	}
-
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		font-size: 24px;
-		font-weight: 600;
-		text-decoration: none;
-	}
-
 	main {
 		padding-block: clamp(32px, 5vw, 80px);
 	}

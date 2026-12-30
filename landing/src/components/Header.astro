@@ -1,0 +1,67 @@
+---
+import Mark from "./Mark.astro";
+import { links, online } from "../site";
+
+interface Props {
+	/** Lines up with a page that is as wide as .wrap. */
+	wrap?: boolean;
+}
+
+const pages = [
+	{ name: "Type online", path: online.path },
+	{ name: "Letters", path: "/#letters" },
+	{ name: "Install", path: "/#install" },
+	{ name: "GitHub", path: links.repo },
+];
+---
+
+<header class:list={{ wrap: Astro.props.wrap }}>
+	<a class="brand" href={Astro.url.pathname === "/" ? "#top" : "/"}><Mark size={30} /> Qelem</a>
+	<nav aria-label="Main">
+		{pages.map(({ name, path }) => <a href={path} aria-current={path === Astro.url.pathname ? "page" : undefined}>{name}</a>)}
+	</nav>
+</header>
+
+<style>
+	header {
+		display: flex;
+		align-items: center;
+		gap: 40px;
+		height: 80px;
+		padding-inline: var(--gutter);
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		font-size: 24px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	nav {
+		display: flex;
+		gap: 28px;
+	}
+
+	nav a {
+		padding-block: 10px;
+		text-decoration: none;
+	}
+
+	nav a:hover,
+	nav a[aria-current] {
+		text-decoration: underline;
+	}
+
+	@media (max-width: 860px) {
+		header {
+			height: 76px;
+		}
+
+		nav {
+			display: none;
+		}
+	}
+</style>
