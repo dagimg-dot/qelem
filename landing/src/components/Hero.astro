@@ -59,7 +59,7 @@ import { links } from "../site";
 	const copy = hero.querySelector<HTMLButtonElement>(".result button")!;
 	const EXAMPLE = "Tbeb";
 
-	const [type, field] = await Promise.all([
+	const [{ type }, field] = await Promise.all([
 		engine(),
 		Field.create(canvas, {
 			box: () => ({ x: stage.offsetLeft, y: stage.offsetTop, w: stage.offsetWidth, h: stage.offsetHeight }),

@@ -37,7 +37,7 @@ const year = String(now.getFullYear() - (now >= new Date(now.getFullYear(), 8, 1
 	const output = root.querySelector("output")!;
 	const gutter = () => Number.parseFloat(getComputedStyle(root.querySelector(".wrap")!).paddingLeft);
 
-	const [type, field] = await Promise.all([
+	const [{ type }, field] = await Promise.all([
 		engine(),
 		Field.create(root.querySelector("canvas")!, {
 			box: () => {
