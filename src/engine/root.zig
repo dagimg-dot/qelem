@@ -1,12 +1,14 @@
 //! The typing engine: keys in, Amharic out. It knows nothing of Wayland.
 const std = @import("std");
-const letters = @import("letters.zig");
+const text = @import("text.zig");
 
-pub const Text = letters.Text;
+pub const Text = text.Text;
+pub const Layout = @import("layout.zig").Layout;
 
 /// Holds the keys of the one letter that can still change.
 pub const Engine = struct {
-    keys: [letters.max_keys]u8 = undefined,
+    layout: Layout = .default,
+    keys: [text.max_keys]u8 = undefined,
     len: u8 = 0,
 
     pub const Result = struct {
@@ -20,7 +22,7 @@ pub const Engine = struct {
     pub fn pending(engine: *const Engine) Text {
         if (engine.len == 0) return .{};
         // Only keys that `lookup` knows are ever kept.
-        return letters.lookup(engine.keys[0..engine.len]).?;
+        return engine.layout.lookup(engine.keys[0..engine.len]).?;
     }
 
     /// Takes a printable key, as the character it types in English.
@@ -60,7 +62,7 @@ pub const Engine = struct {
     fn add(engine: *Engine, key: u8) bool {
         if (engine.len == engine.keys.len) return false;
         engine.keys[engine.len] = key;
-        if (letters.lookup(engine.keys[0 .. engine.len + 1]) == null) return false;
+        if (engine.layout.lookup(engine.keys[0 .. engine.len + 1]) == null) return false;
         engine.len += 1;
         return true;
     }
@@ -69,10 +71,8 @@ pub const Engine = struct {
     /// stay as they are inside 3.5, 1,000 and ዓ.ም.
     fn finishBefore(engine: *Engine, next: u8) Text {
         const mark = if (engine.len == 1) engine.keys[0] else 0;
-        const text = engine.finish();
-        if (mark == '.' and std.ascii.isAlphanumeric(next)) return .from(".");
-        if (mark == ',' and std.ascii.isDigit(next)) return .from(",");
-        return text;
+        const letter = engine.finish();
+        return if (engine.layout.staysPlain(mark, next)) .from(&.{mark}) else letter;
     }
 };
 
@@ -88,6 +88,7 @@ pub fn typeAll(keys: []const u8, writer: *std.Io.Writer) std.Io.Writer.Error!voi
 }
 
 test {
-    _ = letters;
+    _ = text;
+    _ = @import("layout.zig");
     _ = @import("tests.zig");
 }
