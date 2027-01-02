@@ -14,7 +14,7 @@ const year = String(now.getFullYear() - (now >= new Date(now.getFullYear(), 8, 1
 		</div>
 		<div class="ask">
 			<label for="number">Number</label>
-			<div class="field">
+			<div class="field paper">
 				<kbd aria-hidden="true">`</kbd>
 				<input id="number" type="text" inputmode="numeric" maxlength="8" autocomplete="off" value={year} data-year={year} />
 			</div>
@@ -90,11 +90,6 @@ const year = String(now.getFullYear() - (now >= new Date(now.getFullYear(), 8, 1
 		color: var(--ground);
 		font-family: var(--mono);
 		font-size: 24px;
-	}
-
-	.field:focus-within {
-		outline: 3px solid var(--ink);
-		outline-offset: 3px;
 	}
 
 	.field kbd {

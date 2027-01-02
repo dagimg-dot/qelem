@@ -48,11 +48,18 @@ import Mark from "./Mark.astro";
 		color: var(--ground);
 		font-size: 16px;
 		font-weight: 560;
-		transition: transform 160ms var(--ease);
+		transition: transform 200ms var(--ease);
 	}
 
 	.tray:active {
-		transform: translateY(2px);
+		transform: scale(0.96);
+		transition-duration: 60ms;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.tray:hover :global(.mark) {
+			transform: rotate(90deg);
+		}
 	}
 
 	/* Both words share a cell, so the button keeps its width. */

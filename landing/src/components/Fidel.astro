@@ -38,7 +38,7 @@ const [list, powerList] = lists.map(({ layout, keys }) => keys.map((each) => ({ 
 				{
 					list.map(({ keys, text }) => (
 						<li>
-							<button type="button" data-letter={text} data-keys={keys}>
+							<button class="tap" type="button" data-letter={text} data-keys={keys}>
 								<b lang="am">{text}</b>
 								<Keys keys={keys} />
 							</button>
@@ -61,7 +61,7 @@ const [list, powerList] = lists.map(({ layout, keys }) => keys.map((each) => ({ 
 				{
 					powerList.map(({ keys, text }) => (
 						<li>
-							<button type="button" data-letter={text} data-keys={keys}>
+							<button class="tap" type="button" data-letter={text} data-keys={keys}>
 								<b lang="am">{text}</b>
 								<Keys keys={keys} />
 							</button>
@@ -98,6 +98,7 @@ const [list, powerList] = lists.map(({ layout, keys }) => keys.map((each) => ({ 
 	}
 
 	button {
+		--face: transparent;
 		display: grid;
 		justify-items: center;
 		gap: 4px;
@@ -109,17 +110,6 @@ const [list, powerList] = lists.map(({ layout, keys }) => keys.map((each) => ({ 
 	b {
 		font-size: clamp(32px, 3vw, 44px);
 		font-weight: 400;
-	}
-
-	@media (hover: hover) {
-		button:hover {
-			background: var(--well);
-		}
-	}
-
-	button.now {
-		background: var(--ink);
-		color: var(--ground);
 	}
 
 	@media (max-width: 860px) {

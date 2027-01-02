@@ -46,13 +46,36 @@ const pages = [
 	}
 
 	nav a {
+		position: relative;
 		padding-block: 10px;
 		text-decoration: none;
 	}
 
-	nav a:hover,
-	nav a[aria-current] {
-		text-decoration: underline;
+	/* Drawn from the left, and taken away to the right. */
+	nav a::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 9px;
+		height: 1.5px;
+		background: currentColor;
+		transform: scaleX(0);
+		transform-origin: right;
+		transition: transform 260ms var(--ease);
+	}
+
+	nav a[aria-current]::after {
+		transform: none;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		nav a:hover::after {
+			transform: none;
+			transform-origin: left;
+		}
+
+		.brand:hover :global(.mark) {
+			transform: rotate(90deg);
+		}
 	}
 
 	@media (max-width: 860px) {

@@ -87,5 +87,22 @@ const address = (path: string) => (Astro.site ? new URL(path, Astro.site).href :
 	<body>
 		<slot />
 		<Scrollbar />
+		<script>
+			// The diamond on a button opens where the mouse comes in, and closes where it leaves.
+			for (const button of document.querySelectorAll<HTMLElement>(".button")) {
+				const label = () => (button.dataset.label = button.textContent.trim());
+				new MutationObserver(label).observe(button, { childList: true, characterData: true, subtree: true });
+				label();
+
+				const from = (event: PointerEvent) => {
+					const box = button.getBoundingClientRect();
+					button.style.setProperty("--from-x", `${event.clientX - box.left}px`);
+					button.style.setProperty("--from-y", `${event.clientY - box.top}px`);
+					button.style.setProperty("--reach", `${box.width + box.height}px`);
+				};
+				button.addEventListener("pointerenter", from);
+				button.addEventListener("pointerleave", from);
+			}
+		</script>
 	</body>
 </html>

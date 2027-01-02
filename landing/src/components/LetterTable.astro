@@ -36,7 +36,7 @@ const letter = (keys: string) => {
 						const keys = keysOf(row, vowel);
 						const text = letter(keys);
 						return text ? (
-							<td lang="am" data-letter={text} data-keys={keys}>
+							<td class="tap" lang="am" data-letter={text} data-keys={keys}>
 								{text}
 							</td>
 						) : (
@@ -69,6 +69,7 @@ const letter = (keys: string) => {
 	}
 
 	td[lang] {
+		--face: transparent;
 		height: 54px;
 		padding: 0;
 		border-radius: var(--radius);
@@ -86,15 +87,10 @@ const letter = (keys: string) => {
 		background: var(--well);
 	}
 
-	@media (hover: hover) {
-		td[lang]:hover {
-			background: var(--well);
+	@media (hover: hover) and (pointer: fine) {
+		td[lang]:hover:not(:active) {
+			transform: scale(1.14);
 		}
-	}
-
-	td.now {
-		background: var(--ink);
-		color: var(--ground);
 	}
 
 	@media (max-width: 860px) {

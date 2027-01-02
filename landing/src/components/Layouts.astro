@@ -30,14 +30,17 @@ const layouts: { id: Layout; name: string }[] = [
 
 <div class="layouts" role="radiogroup" aria-labelledby="layout">
 	<span id="layout" class:list={{ hidden: compact }}>Layout</span>
-	{
-		layouts.map(({ id, name }) => (
-			<label>
-				<input type="radio" name="layout" value={id} checked={id === "default"} autocomplete="off" />
-				<span>{name}</span>
-			</label>
-		))
-	}
+	<div class="options">
+		{
+			layouts.map(({ id, name }) => (
+				<label>
+					<input type="radio" name="layout" value={id} checked={id === "default"} autocomplete="off" />
+					<span>{name}</span>
+				</label>
+			))
+		}
+		<div class="chosen" aria-hidden="true">{layouts.map(({ name }) => <span>{name}</span>)}</div>
+	</div>
 </div>
 
 <script>
@@ -61,52 +64,70 @@ const layouts: { id: Layout; name: string }[] = [
 	.layouts {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: 12px;
 		font-size: 16px;
 	}
 
-	.layouts > span {
-		margin-right: 8px;
+	.options {
+		position: relative;
+		display: grid;
+		grid-auto-columns: 1fr;
+		grid-auto-flow: column;
+		padding: 4px;
+		border-radius: var(--radius);
+		background: var(--well);
 	}
 
-	.layouts label {
+	/* Both names again in the other colours. The part that shows slides to the chosen one. */
+	.chosen {
+		position: absolute;
+		inset: 4px;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		background: var(--ink);
+		color: var(--ground);
+		clip-path: inset(0 50% 0 0 round 8px);
+		pointer-events: none;
+		transition: clip-path 280ms var(--ease);
+	}
+
+	:global([data-layout="power-geez"]) .chosen {
+		clip-path: inset(0 0 0 50% round 8px);
+	}
+
+	label {
 		position: relative;
 	}
 
-	.layouts input {
+	input {
 		position: absolute;
-		inset: 0;
+		inset: -4px 0;
 		width: 100%;
-		height: 100%;
+		height: calc(100% + 8px);
 		margin: 0;
 		opacity: 0;
 		cursor: pointer;
 	}
 
-	.layouts label span {
-		display: flex;
-		align-items: center;
-		min-height: 44px;
-		padding: 0 16px;
-		border-radius: var(--radius);
-		background: var(--well);
+	.options span {
+		display: grid;
+		place-items: center;
+		min-height: 36px;
+		padding: 0 14px;
+		border-radius: 8px;
 		font-weight: 560;
 		white-space: nowrap;
+		transition: background-color 160ms ease;
 	}
 
-	.layouts :checked + span {
-		background: var(--ink);
-		color: var(--ground);
+	:focus-visible + span {
+		outline: 2px solid var(--ink);
+		outline-offset: 7px;
 	}
 
-	.layouts :focus-visible + span {
-		outline: 3px solid var(--ink);
-		outline-offset: 3px;
-	}
-
-	@media (hover: hover) {
-		.layouts label:hover span {
-			box-shadow: inset 0 0 0 2px var(--ink);
+	@media (hover: hover) and (pointer: fine) {
+		label:hover :not(:checked) + span {
+			background: var(--well);
 		}
 	}
 </style>

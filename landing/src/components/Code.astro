@@ -8,7 +8,7 @@ const { text } = Astro.props;
 
 <div class="code">
 	<pre><code>{text}</code></pre>
-	<button class="copy" type="button" data-copy={text}>Copy</button>
+	<button class="button full copy" type="button" data-copy={text}>Copy</button>
 </div>
 
 <script>
@@ -57,14 +57,7 @@ const { text } = Astro.props;
 		margin: 8px;
 		padding: 0 14px;
 		border-radius: 8px;
-		background: var(--ink);
-		color: var(--ground);
 		font-size: 16px;
-		font-weight: 560;
-	}
-
-	.copy:active {
-		transform: translateY(1px);
 	}
 
 	@media (max-width: 720px) {
