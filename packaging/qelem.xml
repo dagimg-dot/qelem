@@ -17,10 +17,22 @@
       <license>MIT</license>
       <icon>qelem</icon>
       <layout>default</layout>
-      <longname>Qelem</longname>
+      <longname>Qelem (default)</longname>
       <description>Type Amharic with English letters</description>
       <symbol>አ</symbol>
       <rank>99</rank>
+    </engine>
+    <engine>
+      <name>qelem-power-geez</name>
+      <language>am</language>
+      <author>JD</author>
+      <license>MIT</license>
+      <icon>qelem</icon>
+      <layout>default</layout>
+      <longname>Qelem (Power Ge'ez)</longname>
+      <description>Type Amharic with the keys of Power Ge'ez</description>
+      <symbol>አ</symbol>
+      <rank>98</rank>
     </engine>
   </engines>
 </component>

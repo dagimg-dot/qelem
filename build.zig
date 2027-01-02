@@ -36,6 +36,8 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .imports = &.{.{ .name = "session", .module = session }},
     });
+    // A test compares it with the layouts.
+    desktop.addAnonymousImport("qelem.xml", .{ .root_source_file = b.path("packaging/qelem.xml") });
     for (protocols) |name| {
         const scan = b.addSystemCommand(&.{ "wayland-scanner", "private-code" });
         scan.addFileArg(b.path(b.fmt("protocols/{s}.xml", .{name})));

@@ -3,6 +3,7 @@
 //! picks it, hands over the keys and does the rest: switching, repeating, and
 //! passing on what isn't Amharic.
 const std = @import("std");
+const Layout = @import("session").Layout;
 const Session = @import("session").Session;
 const Key = @import("session").Key;
 const dbus = @import("../dbus.zig");
@@ -16,6 +17,8 @@ pub const Error = dbus.Error || error{
 const component = "org.freedesktop.IBus.Qelem";
 const factory_interface = "org.freedesktop.IBus.Factory";
 const engine_interface = "org.freedesktop.IBus.Engine";
+/// An engine's path goes on with its layout and a number.
+const engine_path = "/org/freedesktop/IBus/Engine/";
 
 connection: *dbus.Connection,
 session: Session = .{},
@@ -82,8 +85,9 @@ fn handle(ibus: *IBus, message: dbus.Message) dbus.Error!void {
     switch (std.meta.stringToEnum(Method, call.member) orelse return ibus.connection.unknown(call)) {
         .CreateEngine => {
             ibus.engines += 1;
+            const layout = layoutNamed(call.body.string());
             var path: [64]u8 = undefined;
-            answer.string(std.fmt.bufPrint(&path, "/org/freedesktop/IBus/Engine/{d}", .{ibus.engines}) catch unreachable);
+            answer.string(std.fmt.bufPrint(&path, engine_path ++ "{t}/{d}", .{ layout, ibus.engines }) catch unreachable);
             signature = "o";
         },
         .ProcessKeyEvent => {
@@ -93,7 +97,10 @@ fn handle(ibus: *IBus, message: dbus.Message) dbus.Error!void {
             answer.boolean(try ibus.key(call.path, sym, code, state));
             signature = "b";
         },
-        .FocusIn, .FocusInId, .Enable => ibus.session.focus(ibus.secret),
+        .FocusIn, .FocusInId, .Enable => {
+            ibus.session.focus(ibus.secret);
+            ibus.useLayoutOf(call.path);
+        },
         .FocusOut, .FocusOutId, .Disable, .Reset => ibus.session.blur(),
         .Set => ibus.setProperty(&call.body),
         else => {},
@@ -108,9 +115,27 @@ fn key(ibus: *IBus, engine: []const u8, sym: u32, code: u32, state: u32) dbus.Er
     const release = 1 << 30;
 
     if (state & release != 0) return !ibus.session.release(code);
+    ibus.useLayoutOf(engine);
     const reaction = ibus.session.press(code, .fromKeysym(sym, state & lock != 0), state & shortcut != 0);
     if (reaction.changed) try ibus.show(engine, reaction);
     return !reaction.forward;
+}
+
+/// Each layout is an engine of its own, so the user picks it where they pick
+/// keyboards. These names are also in packaging/qelem.xml.
+fn layoutNamed(engine: []const u8) Layout {
+    const name = std.mem.cutPrefix(u8, engine, "qelem-") orelse return .default;
+    return Layout.named(name) orelse .default;
+}
+
+fn layoutAt(path: []const u8) Layout {
+    const rest = std.mem.cutPrefix(u8, path, engine_path) orelse return .default;
+    return std.meta.stringToEnum(Layout, std.mem.sliceTo(rest, '/')) orelse .default;
+}
+
+/// IBus has typed the letter of the engine before, so that one is forgotten.
+fn useLayoutOf(ibus: *IBus, engine: []const u8) void {
+    _ = ibus.session.setLayout(layoutAt(engine));
 }
 
 fn show(ibus: *IBus, engine: []const u8, reaction: Session.Reaction) dbus.Error!void {
@@ -234,4 +259,25 @@ fn readFile(path: [:0]const u8, buf: []u8) ?[]const u8 {
     defer _ = std.c.close(fd);
     const len = std.c.read(fd, buf.ptr, buf.len);
     return if (len <= 0) null else buf[0..@intCast(len)];
+}
+
+test "an engine knows its layout" {
+    try std.testing.expectEqual(.default, layoutNamed("qelem"));
+    try std.testing.expectEqual(.power_geez, layoutNamed("qelem-power-geez"));
+    try std.testing.expectEqual(.default, layoutNamed("qelem-other"));
+
+    try std.testing.expectEqual(.default, layoutAt(engine_path ++ "default/1"));
+    try std.testing.expectEqual(.power_geez, layoutAt(engine_path ++ "power_geez/12"));
+    try std.testing.expectEqual(.default, layoutAt("/"));
+}
+
+test "IBus is told about every layout" {
+    const xml = @embedFile("qelem.xml");
+    for (std.enums.values(Layout)) |layout| {
+        var buf: [256]u8 = undefined;
+        const name = try std.fmt.bufPrint(&buf, "<name>qelem{s}{s}</name>", .{ if (layout == .default) "" else "-", if (layout == .default) "" else layout.name() });
+        try std.testing.expect(std.mem.find(u8, xml, name) != null);
+        const title = try std.fmt.bufPrint(&buf, "<longname>{s}</longname>", .{layout.title()});
+        try std.testing.expect(std.mem.find(u8, xml, title) != null);
+    }
 }

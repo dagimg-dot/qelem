@@ -235,7 +235,8 @@ fn gather(init: std.process.Init) Facts {
             else
                 .{ "org.freedesktop.ibus.general", "preload-engines" };
             const sources = std.process.run(arena, io, .{ .argv = &.{ "gsettings", "get", schema, key } }) catch return facts;
-            facts.added = std.mem.find(u8, sources.stdout, "'qelem'") != null;
+            // Any layout will do, such as 'qelem-power-geez'.
+            facts.added = std.mem.find(u8, sources.stdout, "'qelem") != null;
             // Cinnamon has a list of its own, so this one doesn't tell.
             const cinnamon = std.mem.find(u8, env.get("XDG_CURRENT_DESKTOP") orelse "", "Cinnamon") != null;
             if (cinnamon and !facts.added.?) facts.added = null;
