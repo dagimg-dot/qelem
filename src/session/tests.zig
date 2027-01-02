@@ -2,6 +2,7 @@ const std = @import("std");
 const root = @import("root.zig");
 const Session = root.Session;
 const Key = root.Key;
+const Layout = root.Layout;
 
 /// An app and a desktop that follow the rules, to see what ends up on screen.
 const App = struct {
@@ -14,7 +15,7 @@ const App = struct {
 
     fn tap(app: *App, key: Key, shortcut: bool) void {
         // Any code will do, as long as it's the same down and up.
-        const code: u32 = if (key == .char) key.char else 0x200;
+        const code: u32 = if (key == .char) key.char.key else 0x200;
         app.obey(key, app.session.press(code, key, shortcut));
         if (app.session.release(code)) app.keys_down -= 1;
     }
@@ -27,7 +28,7 @@ const App = struct {
         if (!reaction.forward) return;
         app.keys_down += 1;
         switch (key) {
-            .char => |char| app.write(&.{char}),
+            .char => |char| app.write(&.{char.key}),
             .backspace => {
                 while (app.len > 0) {
                     app.len -= 1;
@@ -46,7 +47,7 @@ const App = struct {
     }
 
     fn typeKeys(app: *App, keys: []const u8) void {
-        for (keys) |char| app.tap(.{ .char = char }, false);
+        for (keys) |char| app.tap(.{ .char = .{ .key = char } }, false);
     }
 
     fn expect(app: *App, text: []const u8, shown: []const u8) !void {
@@ -83,7 +84,7 @@ test "shift doesn't finish a letter" {
 test "a shortcut finishes the letter and isn't typed in Amharic" {
     var app: App = .{};
     app.typeKeys("l");
-    const reaction = app.session.press('c', .{ .char = 'c' }, true);
+    const reaction = app.session.press('c', .{ .char = .{ .key = 'c' } }, true);
     try std.testing.expectEqualStrings("ል", reaction.commit.slice());
     try std.testing.expect(reaction.forward);
     try std.testing.expect(app.session.release('c'));
@@ -139,14 +140,52 @@ test "keys that were down before stay the app's" {
 
 test "nothing is sent when nothing changed" {
     var session: Session = .{};
-    _ = session.press('l', .{ .char = 'l' }, false);
-    _ = session.press('W', .{ .char = 'W' }, false);
-    try std.testing.expect(!session.press('a', .{ .char = 'a' }, false).changed);
+    _ = session.press('l', .{ .char = .{ .key = 'l' } }, false);
+    _ = session.press('W', .{ .char = .{ .key = 'W' } }, false);
+    try std.testing.expect(!session.press('a', .{ .char = .{ .key = 'a' } }, false).changed);
 }
 
-test "digits on the number pad keep a comma plain too" {
+test "changing the layout finishes the letter" {
     var app: App = .{};
-    app.typeKeys("1,");
-    app.tap(.fromKeysym(0xffb3, false), false);
-    try app.expect("1,3", "");
+    app.typeKeys("l");
+    app.obey(.modifier, app.session.setLayout(.power_geez));
+    app.typeKeys("l");
+    try app.expect("ል", "ለ");
+
+    // Choosing the same one again changes nothing.
+    try std.testing.expect(!app.session.setLayout(.power_geez).changed);
+    app.typeKeys("a");
+    try app.expect("ል", "ላ");
+}
+
+test "Caps Lock is for the layout that uses it" {
+    for ([_]struct { Layout, []const u8 }{ .{ .default, "ስ" }, .{ .power_geez, "ሸ" } }) |case| {
+        const layout, const shown = case;
+        var app: App = .{};
+        _ = app.session.setLayout(layout);
+        app.tap(.fromKeysym('S', true), false);
+        // Turning it off again doesn't finish the letter.
+        app.tap(.modifier, false);
+        try std.testing.expectEqualStrings(shown, app.shown.slice());
+    }
+}
+
+test "digits on the number pad keep signs plain too" {
+    const pad_3 = 0xffb3;
+    for ([_]struct { Layout, u8, []const u8 }{
+        .{ .default, ',', "1,3" },
+        .{ .power_geez, ',', "1,3" },
+        .{ .power_geez, ':', "1:3" },
+        .{ .power_geez, '-', "1-3" },
+    }) |case| {
+        const layout, const sign, const wanted = case;
+        // Caps Lock makes numerals of the other digits only.
+        for ([_]bool{ false, true }) |caps| {
+            var app: App = .{};
+            _ = app.session.setLayout(layout);
+            app.typeKeys(&.{ '1', sign });
+            app.tap(.fromKeysym(pad_3, caps), false);
+            try app.expect(wanted, "");
+        }
+    }
 }

@@ -5,6 +5,7 @@ const std = @import("std");
 const engine = @import("engine");
 
 pub const Text = engine.Text;
+pub const Layout = engine.Layout;
 pub const Key = @import("key.zig").Key;
 
 /// evdev codes go up to KEY_MAX.
@@ -62,13 +63,20 @@ pub const Session = struct {
         return .{ .commit = session.letter.finish(), .changed = before.len > 0 };
     }
 
+    /// Finishes the letter, because its keys may mean something else now.
+    pub fn setLayout(session: *Session, layout: Layout) Reaction {
+        if (layout == session.letter.layout) return .{};
+        defer session.letter.layout = layout;
+        return session.finish();
+    }
+
     fn react(session: *Session, key: Key, shortcut: bool) Reaction {
         // Holding Shift for the next key doesn't finish this letter.
         if (session.secret or key == .modifier) return .{ .forward = true, .pending = session.letter.pending() };
 
         if (key == .char and !shortcut) {
             const before = session.letter.pending();
-            const result = session.letter.press(key.char);
+            const result = session.letter.press(key.char.key, key.char.caps);
             const now = session.letter.pending();
             return .{
                 .commit = result.commit,

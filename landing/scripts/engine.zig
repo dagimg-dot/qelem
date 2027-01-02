@@ -65,7 +65,7 @@ fn pressOnce(engine: *Engine, key: u8) usize {
 }
 
 fn pressInto(engine: *Engine, key: u8, writer: *std.Io.Writer) void {
-    const result = engine.press(key);
+    const result = engine.press(key, false);
     writer.writeAll(result.commit.slice()) catch unreachable;
     if (result.forward) writer.writeByte(key) catch unreachable;
 }

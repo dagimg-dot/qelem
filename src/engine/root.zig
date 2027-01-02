@@ -4,6 +4,7 @@ const text = @import("text.zig");
 
 pub const Text = text.Text;
 pub const Layout = @import("layout.zig").Layout;
+const caps_lock = @import("layout.zig").caps_lock;
 
 /// Holds the keys of the one letter that can still change.
 pub const Engine = struct {
@@ -25,8 +26,11 @@ pub const Engine = struct {
         return engine.layout.lookup(engine.keys[0..engine.len]).?;
     }
 
-    /// Takes a printable key, as the character it types in English.
-    pub fn press(engine: *Engine, key: u8) Result {
+    /// Takes a key as the character it types in English without Caps Lock, and
+    /// whether that is on.
+    pub fn press(engine: *Engine, char: u8, caps: bool) Result {
+        if (!std.ascii.isAscii(char)) return .{ .commit = engine.finish(), .forward = true };
+        const key = if (caps and engine.layout.usesCapsLock()) char | caps_lock else char;
         if (engine.add(key)) return .{};
 
         const commit = engine.finishBefore(key);
@@ -72,15 +76,22 @@ pub const Engine = struct {
     fn finishBefore(engine: *Engine, next: u8) Text {
         const mark = if (engine.len == 1) engine.keys[0] else 0;
         const letter = engine.finish();
-        return if (engine.layout.staysPlain(mark, next)) .from(&.{mark}) else letter;
+        return if (engine.layout.staysPlain(mark, next)) .from(&.{mark & ~caps_lock}) else letter;
     }
 };
 
-/// Types `keys` into `writer`, as an app would end up with them.
-pub fn typeAll(keys: []const u8, writer: *std.Io.Writer) std.Io.Writer.Error!void {
-    var engine: Engine = .{};
+/// Types `keys` into `writer`, as an app would end up with them. In a layout
+/// that uses Caps Lock, `|` stands for that key.
+pub fn typeAll(layout: Layout, keys: []const u8, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    var engine: Engine = .{ .layout = layout };
+    var caps = false;
     for (keys) |key| {
-        const result = engine.press(key);
+        if (key == '|' and layout.usesCapsLock()) {
+            caps = !caps;
+            continue;
+        }
+
+        const result = engine.press(key, caps);
         try writer.writeAll(result.commit.slice());
         if (result.forward) try writer.writeByte(key);
     }

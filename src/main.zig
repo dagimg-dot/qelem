@@ -12,12 +12,19 @@ const usage =
     \\qelem status      says "amharic" or "english"
     \\qelem quit        stops the keyboard
     \\qelem diagnose    finds out why Amharic doesn't work
-    \\qelem type        turns the keys on standard input into Amharic
+    \\qelem type        turns the keys on standard input into Amharic. Takes a
+    \\                  layout too. In power-geez | stands for Caps Lock
     \\qelem ibus        runs the keyboard for IBus, which starts this by itself
     \\qelem version     says which version this is
     \\qelem help        shows this
     \\
 ;
+
+const no_such_layout = "qelem: no such layout. There are: " ++ names: {
+    var list: []const u8 = "";
+    for (std.enums.values(engine.Layout)) |layout| list = list ++ (if (list.len > 0) ", " else "") ++ layout.name();
+    break :names list;
+} ++ "\n";
 
 /// The four dots of ።, as in the icon, and the name.
 const banner = [_][2][]const u8{
@@ -74,7 +81,7 @@ pub fn main(init: std.process.Init) !void {
         .version, .@"--version" => try std.Io.File.stdout().writeStreamingAll(init.io, "qelem " ++ about.version ++ "\n"),
         .help, .@"--help", .@"-h" => try help(init),
         .ibus => desktop.runIBus() catch |err| fail(explain(err)),
-        .type => try typeLines(init.io),
+        .type => try typeLines(init.io, if (args.next()) |name| engine.Layout.named(name) orelse fail(no_such_layout) else .default),
     }
 }
 
@@ -133,14 +140,14 @@ fn explain(err: desktop.Error) []const u8 {
     };
 }
 
-fn typeLines(io: std.Io) !void {
+fn typeLines(io: std.Io, layout: engine.Layout) !void {
     var in_buf: [64 * 1024]u8 = undefined;
     var out_buf: [4096]u8 = undefined;
     var in = std.Io.File.stdin().readerStreaming(io, &in_buf);
     var out = std.Io.File.stdout().writerStreaming(io, &out_buf);
 
     while (try in.interface.takeDelimiter('\n')) |line| {
-        try engine.typeAll(line, &out.interface);
+        try engine.typeAll(layout, line, &out.interface);
         try out.interface.writeByte('\n');
         try out.interface.flush();
     }

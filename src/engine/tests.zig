@@ -1,11 +1,16 @@
 const std = @import("std");
 const Engine = @import("root.zig").Engine;
+const Layout = @import("root.zig").Layout;
 const typeAll = @import("root.zig").typeAll;
 
 fn expectTyped(expected: []const u8, keys: []const u8) !void {
+    try expectTypedIn(.default, expected, keys);
+}
+
+fn expectTypedIn(layout: Layout, expected: []const u8, keys: []const u8) !void {
     var buf: [512]u8 = undefined;
     var writer: std.Io.Writer = .fixed(&buf);
-    try typeAll(keys, &writer);
+    try typeAll(layout, keys, &writer);
     std.testing.expectEqualStrings(expected, writer.buffered()) catch |err| {
         std.debug.print("typed: {s}\n", .{keys});
         return err;
@@ -60,11 +65,103 @@ test "dots, commas and colons" {
     try expectTyped("፳፻፲፰ ዓ.ም", "`2018 aa.m");
 }
 
+test "what isn't English stays as it is" {
+    for (std.enums.values(Layout)) |layout| try expectTypedIn(layout, "é ሰ", "é ሰ");
+}
+
+fn expectPowerGeez(expected: []const u8, keys: []const u8) !void {
+    try expectTypedIn(.power_geez, expected, keys);
+}
+
+test "Power Ge'ez: words" {
+    try expectPowerGeez("ሰላም", "slame");
+    try expectPowerGeez("መላክ", "mlake");
+    try expectPowerGeez("መልአክ", "mlexke");
+    try expectPowerGeez("አማርኛ", "xmareNa");
+    try expectPowerGeez("ኢትዮጵያ", "xiteYoPeYa");
+    try expectPowerGeez("ፀሐይ", "|T|HYe");
+    try expectPowerGeez("መጽሐፍ", "m|te|Hfe");
+    try expectPowerGeez("ሽሮ", "|se|ro");
+    try expectPowerGeez("ቋንቋ", "|qwa|ne|qwa|");
+    try expectPowerGeez("ሰላም ነው።", "slame nwe::");
+}
+
+test "Power Ge'ez: every letter" {
+    try expectPowerGeez("ሀለሐመሠረሰቀቐበቨተቸ", "hlHmSrsqQbvtc");
+    try expectPowerGeez("ነኘአከወዐዘዠየደጀገ", "nNxkwXzZYdjg");
+    try expectPowerGeez("ጠጨጰፈፐ", "TCPfp");
+    try expectPowerGeez("ኀኸሸጸፀ", "|hHstT");
+    try expectPowerGeez("ሰሱሲሳሴስሶ", "ssusisasyseso");
+    try expectPowerGeez("ሸሹሺሻሼሽሾ", "|ssusisasyseso");
+    try expectPowerGeez("አኡኢኣኤእኦ", "xxuxixaxyxexo");
+    try expectPowerGeez("ዐዑዒዓዔዕዖ", "XXuXiXaXyXeXo");
+    try expectPowerGeez("ኧ", "@");
+}
+
+test "Power Ge'ez: wa letters take Caps Lock" {
+    try expectPowerGeez("ሏሟሯሷቧቷቿኗኟዟዧዷጇጧጯፏቯ", "|lwamwarwaswabwatwacwanwaNwazwaZwadwajwaTwaCwafwavwa");
+    try expectPowerGeez("ሿጿ", "|shwatswa");
+    try expectPowerGeez("ኰኲኵኳኴ", "|kwokwikwukwakwe");
+    try expectPowerGeez("ጐጒጕጓጔ", "|gwogwigwugwagwe");
+    try expectPowerGeez("ቈቊቍቋቌ", "|qwoqwiqwuqwaqwe");
+    try expectPowerGeez("ኈኊኍኋኌ", "|hwohwihwuhwahwe");
+    try expectPowerGeez("ከዋ", "kwa");
+    try expectPowerGeez("ኸዋ", "|Hwa");
+}
+
+test "Power Ge'ez: two letters that only begin like a wa letter" {
+    try expectPowerGeez("ከወ", "|kw");
+    try expectPowerGeez("ከዌ", "|kwy");
+    try expectPowerGeez("ለዉ", "|lwu");
+    try expectPowerGeez("ሸኀ", "|sh");
+    try expectPowerGeez("ሸኃ", "|sha");
+    try expectPowerGeez("ጸሸ", "|ts");
+    try expectPowerGeez("ጸሻ", "|tsa");
+    try expectPowerGeez("ጸሿ", "|tshwa");
+    try expectPowerGeez("ሸኀሸ", "|shs");
+    // Without Caps Lock there is nothing to wait for.
+    try expectPowerGeez("ሰሀ", "sh");
+    try expectPowerGeez("ሸሀ", "|s|h");
+}
+
+test "Power Ge'ez: Shift and vowels that mean nothing" {
+    try expectPowerGeez("ለከፈቨደገ", "LKFVDG");
+    try expectPowerGeez("ላ", "lA");
+    try expectPowerGeez("", "aeiouy");
+    try expectPowerGeez("ላለ", "laal");
+}
+
+test "Power Ge'ez: signs and numbers" {
+    try expectPowerGeez("፡ ። ፣ ፤ ፦ ፥ « »", ": :: , ; - . < >");
+    try expectPowerGeez("፡ ። ፣ ፤ ፦ ፥ « »", "|: :: , ; - . < >");
+    try expectPowerGeez("፻፳፴፵፶፷፸፹፺፼", "|1234567890");
+    try expectPowerGeez("፳፻፲፰", "`2018");
+    try expectPowerGeez("2018 3.5 1,000 3:30 2026-01-02", "2018 3.5 1,000 3:30 2026-01-02");
+    try expectPowerGeez("ዓ.ም", "Xa.me");
+    try expectPowerGeez("ምን? (ሰ)!", "mene? (s)!");
+}
+
+test "Power Ge'ez: backspace takes back one key" {
+    var engine: Engine = .{ .layout = .power_geez };
+    for ("shwa") |key| _ = engine.press(key, true);
+
+    for ([_][]const u8{ "ሿ", "ሸኀወ", "ሸኀ", "ሸ" }) |shown| {
+        const pending = engine.pending();
+        try std.testing.expectEqualStrings(shown, pending.slice());
+        try std.testing.expect(engine.backspace());
+    }
+    try std.testing.expect(!engine.backspace());
+
+    // A vowel that typed nothing isn't there to take back.
+    _ = engine.press('a', false);
+    try std.testing.expect(!engine.backspace());
+}
+
 test "other keys pass through after the letter" {
     var engine: Engine = .{};
-    _ = engine.press('l');
+    _ = engine.press('l', false);
 
-    const result = engine.press(' ');
+    const result = engine.press(' ', false);
     try std.testing.expectEqualStrings("ል", result.commit.slice());
     try std.testing.expect(result.forward);
     try std.testing.expectEqual(0, engine.len);
@@ -72,7 +169,7 @@ test "other keys pass through after the letter" {
 
 test "backspace takes back one key" {
     var engine: Engine = .{};
-    for ("lee") |key| _ = engine.press(key);
+    for ("lee") |key| _ = engine.press(key, false);
 
     for ([_][]const u8{ "ሌ", "ለ", "ል" }) |shown| {
         const pending = engine.pending();
@@ -85,28 +182,32 @@ test "backspace takes back one key" {
 
 test "backspace skips keys that changed nothing" {
     var engine: Engine = .{};
-    for ("lWa") |key| _ = engine.press(key);
+    for ("lWa") |key| _ = engine.press(key, false);
     try std.testing.expect(engine.backspace());
     const pending = engine.pending();
     try std.testing.expectEqualStrings("ል", pending.slice());
 
     // The separator is invisible, so the app's own letter goes.
     engine.reset();
-    for ("l'") |key| _ = engine.press(key);
+    for ("l'") |key| _ = engine.press(key, false);
     try std.testing.expect(!engine.backspace());
     try std.testing.expectEqual(0, engine.len);
 }
 
 test "random keys" {
+    for (std.enums.values(Layout)) |layout| try pressRandomly(layout);
+}
+
+fn pressRandomly(layout: Layout) !void {
     var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     const likely = "aeiouAEIOUWY'`.,:;?*-hslkgqSHK0123";
 
-    var engine: Engine = .{};
+    var engine: Engine = .{ .layout = layout };
     for (0..200_000) |_| {
         const before = engine.pending();
         const key = if (random.boolean()) likely[random.uintLessThan(usize, likely.len)] else random.intRangeAtMost(u8, ' ', '~');
-        const result = engine.press(key);
+        const result = engine.press(key, random.boolean());
         const after = engine.pending();
 
         try std.testing.expect(std.unicode.utf8ValidateSlice(result.commit.slice()));
