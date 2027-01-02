@@ -2,6 +2,10 @@
 # Builds the archive of a release, for the processor this runs on:
 #
 #   scripts/package.sh        makes dist/qelem-VERSION-linux-ARCH.tar.gz
+#                             and the same name with .debug.gz
+#
+# The second has the debug information, six times the size of the program. Only
+# reading a crash needs it: addr2line -e FILE.debug ADDRESS names the line.
 #
 # A plain `zig build` is for this computer only: it uses all that its processor
 # can do, and needs a glibc as new as the one here.
@@ -31,5 +35,12 @@ name="qelem-$version-linux-$arch"
 zig build --release=safe -Dtarget="$arch-linux-gnu.$glibc" -Dcpu=baseline --search-prefix "$work/system" --prefix "$work/$name"
 cp LICENSE README.md "$work/$name/"
 mkdir -p dist
+
+exe="$work/$name/bin/qelem"
+objcopy --only-keep-debug "$exe" "$work/$name.debug"
+objcopy --strip-all --add-gnu-debuglink="$work/$name.debug" "$exe"
+gzip -9nc "$work/$name.debug" >"dist/$name.debug.gz"
+
 tar -czf "dist/$name.tar.gz" --owner=0 --group=0 -C "$work" "$name"
 echo "dist/$name.tar.gz"
+echo "dist/$name.debug.gz"

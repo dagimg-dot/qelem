@@ -148,7 +148,7 @@ tests/live/all.sh   # types into every desktop, each in its own container
 
 To install your own build, run `zig build --release=safe` and `sudo cp -r zig-out/* /usr/`.
 
-To make a release, set the version in `build.zig.zon` and `packaging/qelem.xml`, then push a tag such as `v0.1.0`.
+To make a release, set the version in `build.zig.zon` and `packaging/qelem.xml`, then push a tag such as `v0.1.0`. Each release has the debug information in files of their own: `addr2line -e qelem-VERSION-linux-ARCH.debug ADDRESS` turns an address from a crash into a line of code.
 
 ## License
 
