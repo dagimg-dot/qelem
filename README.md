@@ -60,6 +60,21 @@ A few more that help:
 | `new.` | ነው። | A dot ends the sentence, and stays a dot in `3.5` |
 | `` `2018 `` | ፳፻፲፰ | Ge'ez numbers |
 
+### Power Ge'ez
+
+If your fingers know Power Ge'ez from Windows, Qelem can type that way too. Choose **Qelem (Power Ge'ez)** in the tray menu, or run `qelem layout power-geez`. On GNOME and X11, add it as an input source.
+
+| Keys | Result | |
+|---|---|---|
+| `slame` | ሰላም | A consonant alone is the 1st form, and `e` gives the 6th |
+| `mlexke` | መልአክ | `x` is አ, and vowels go on it |
+| `h` `H` `s` `t` `T` with Caps Lock | ኀ ኸ ሸ ጸ ፀ | A second set of letters |
+| `lwa` `shwa` `tswa` with Caps Lock | ሏ ሿ ጿ | |
+| `::` `,` `;` `-` `.` | ። ፣ ፤ ፦ ፥ | They stay plain in `3.5`, `1,000`, `3:30` and `2026-01-02` |
+| `1` `2` … `9` `0` with Caps Lock | ፻ ፳ … ፺ ፼ | `` `2018 `` works here too |
+
+### In both
+
 There is no timer: a letter waits for its vowel as long as you do. Password fields get plain English. On Wayland, old X11 apps do too.
 
 ## Install
@@ -92,7 +107,7 @@ Choose Qelem in System Settings › Virtual Keyboard, and bind a key to `qelem t
 
 **GNOME**
 
-Log out and in. Add Qelem in Settings › Keyboard › Input Sources, and switch with `Super+Space`.
+Log out and in. Add **Qelem (default)** in Settings › Keyboard › Input Sources, and switch with `Super+Space`.
 
 **X11** (Xfce, MATE, i3 and others)
 
@@ -103,7 +118,7 @@ export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus
 ibus-daemon --daemonize --xim --replace
 ```
 
-Run `ibus-setup` (a package of its own on Fedora), add Qelem under Input Method › Add › Amharic, and switch with `Super+Space`.
+Run `ibus-setup` (a package of its own on Fedora), add **Qelem (default)** under Input Method › Add › Amharic, and switch with `Super+Space`.
 
 ## Commands
 
@@ -112,12 +127,14 @@ Run `ibus-setup` (a package of its own on Fedora), add Qelem under Input Method 
 | `qelem toggle` | Switches between Amharic and English |
 | `qelem on`, `qelem off` | Switches to Amharic, or to English |
 | `qelem status` | Prints `amharic` or `english` |
+| `qelem layout` | Shows the layouts, and which one you type with |
+| `qelem layout power-geez` | Switches to that layout, and keeps it. `default` goes back |
 | `qelem quit` | Stops the keyboard |
 | `qelem diagnose` | Finds out why Amharic doesn't work, and says how to fix it |
 | `qelem version` | Prints the version |
-| `qelem type` | Turns the keys on standard input into Amharic |
+| `qelem type` | Turns the keys on standard input into Amharic. With `power-geez` after it, `\|` stands for Caps Lock |
 
-The tray icon shows four dots (።) in Amharic and one in English. Click it to switch. On GNOME and X11, IBus shows the language and `Super+Space` takes the place of these commands.
+The tray icon shows four dots (።) in Amharic and one in English. Click it to switch, or open its menu to change the layout. On GNOME and X11, IBus shows the language and `Super+Space` takes the place of these commands.
 
 ## Development
 
