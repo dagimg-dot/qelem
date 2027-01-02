@@ -22,7 +22,7 @@ const build = Bun.spawnSync(
 		"--dep",
 		"engine",
 		`-Mroot=${join(landing, "scripts/engine.zig")}`,
-		`-Mengine=${join(landing, "../src/engine/root.zig")}`,
+		`-Mengine=${join(landing, "../engine/root.zig")}`,
 		`-femit-bin=${out}`,
 	],
 	{ stdout: "inherit", stderr: "inherit" },

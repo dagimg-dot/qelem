@@ -19,7 +19,7 @@ pub fn build(b: *std.Build) void {
 
     // The layers. Each is a module, so it can only use what is listed for it.
     const engine = b.createModule(.{
-        .root_source_file = b.path("src/engine/root.zig"),
+        .root_source_file = b.path("engine/root.zig"),
         .target = target,
         .optimize = optimize,
     });
