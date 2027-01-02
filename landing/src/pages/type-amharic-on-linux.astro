@@ -6,7 +6,7 @@ import Header from "../components/Header.astro";
 import { type } from "../lib/build-engine";
 import { breadcrumbs, faq } from "../lib/schema";
 import { questions } from "../questions";
-import { desktops, guide, installCmd, links, online } from "../site";
+import { desktops, guide, installCmd, links, online, onlinePower } from "../site";
 
 const forms = ["le", "lu", "li", "la", "lE", "l", "lo", "lua"];
 
@@ -102,6 +102,22 @@ const data = {
 		<ul class="letters words">
 			{words.map((keys) => <li><b lang="am">{type(keys).text}</b><kbd>{keys}</kbd></li>)}
 		</ul>
+
+		<h2 id="power-geez">Type with Power Ge'ez</h2>
+		<p>
+			If you know Power Ge'ez from Windows, Qelem can use its keys. A consonant alone is the first form, so{" "}
+			<kbd>slame</kbd> gives <span lang="am">{type("slame", "power-geez").text}</span>, and Caps Lock gives more letters.
+			You can <a href={onlinePower}>try it online</a>, where every letter is listed.
+		</p>
+		<section>
+			<h3>On GNOME and X11</h3>
+			<p>Add Qelem (Power Ge'ez) as an input source, the same way as Qelem (default).</p>
+		</section>
+		<section>
+			<h3>On every other desktop</h3>
+			<p>Choose Qelem (Power Ge'ez) in the menu of the tray icon, or run this command. Qelem remembers it.</p>
+			<Code text="qelem layout power-geez" />
+		</section>
 
 		<h2>Other ways to type Amharic</h2>
 		<div class="table">

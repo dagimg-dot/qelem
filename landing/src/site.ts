@@ -70,7 +70,7 @@ export const desktops: Desktop[] = [
 		steps: [
 			install,
 			{ text: "Log out and back in." },
-			{ text: "Open Settings, then Keyboard, then Input Sources, and add Qelem. Super+Space switches to it." },
+			{ text: "Open Settings, then Keyboard, then Input Sources, and add Qelem (default). Super+Space switches to it." },
 		],
 	},
 	{
@@ -141,7 +141,7 @@ export const desktops: Desktop[] = [
 				text: "Add these lines to ~/.xprofile, then log out and back in.",
 				code: "export GTK_IM_MODULE=ibus QT_IM_MODULE=ibus XMODIFIERS=@im=ibus\nibus-daemon --daemonize --xim --replace",
 			},
-			{ text: "Run ibus-setup and add Qelem under Input Method, Add, Amharic. Super+Space switches to it." },
+			{ text: "Run ibus-setup and add Qelem (default) under Input Method, Add, Amharic. Super+Space switches to it." },
 		],
 	},
 ];

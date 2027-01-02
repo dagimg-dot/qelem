@@ -44,7 +44,7 @@ ${letters.join("\n")}
 
 ## Spelling in the Power Ge'ez layout
 
-The online keyboard has this layout too. Choose it above the text, or open ${new URL(onlinePower, site)}. A consonant alone is the first form, so slame gives ${type("slame", "power-geez").text}.
+Online, choose it above the text, or open ${new URL(onlinePower, site)}. On Linux, choose Qelem (Power Ge'ez) in the tray menu, or add it as an input source on GNOME and X11. A consonant alone is the first form, so slame gives ${type("slame", "power-geez").text}.
 
 ${power.consonants.map(powerRow("")).join("\n")}
 

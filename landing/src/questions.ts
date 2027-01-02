@@ -18,6 +18,11 @@ export const questions: Question[] = [
 			"Yes. Qelem was made for Wayland and works on GNOME, KDE Plasma, Hyprland, Sway, niri, COSMIC, labwc and Wayfire. On X11 it works through IBus.",
 	},
 	{
+		ask: "Does Qelem have the Power Ge'ez layout?",
+		answer:
+			"Yes, from version 0.0.3. Choose Qelem (Power Ge'ez) in the tray menu, or add it as an input source on GNOME and X11.",
+	},
+	{
 		ask: "Why do I see boxes instead of Amharic letters?",
 		answer:
 			"Your computer has no font for them. Install fonts-noto-core on Debian and Ubuntu, google-noto-sans-ethiopic-vf-fonts on Fedora, or noto-fonts on Arch.",
@@ -34,7 +39,7 @@ export const questions: Question[] = [
 	{
 		ask: "Can I type Tigrinya or other languages with it?",
 		answer:
-			"No, Qelem is only for Amharic. Letters that Amharic doesn't use, such as ቐ, are missing. Keyman has keyboards for other Ethiopian and Eritrean languages.",
+			"No, Qelem is only for Amharic. Keyman has keyboards for other Ethiopian and Eritrean languages.",
 	},
 ];
 
