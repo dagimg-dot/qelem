@@ -15,7 +15,7 @@ What it reads from the environment:
 """
 import glob, json, os, subprocess, sys, tempfile, time
 
-from desk import BACKSPACE, CODES, CTRL, ENTER, HERE, KP_ENTER, QELEM, SHIFT, STARTS_QELEM, TAB, USES_IBUS, Desk
+from desk import BACKSPACE, CAPS, CODES, CTRL, ENTER, HERE, KP_ENTER, QELEM, SHIFT, STARTS_QELEM, TAB, USES_IBUS, Desk
 
 
 def english(desk):
@@ -32,6 +32,80 @@ def words(desk):
     desk.toggle()
     desk.type("ok")
     desk.expect("plain", "ሰላም ናችሁ አመሰጊናለሁ። ሉዓላዊነት መጽሐፍ ok")
+
+
+def caps_lock(desk):
+    """The default layout types the same with it on."""
+    desk.toggle()
+    desk.tap(CAPS)
+    desk.type("selam ")
+    desk.tap(CAPS)
+    desk.expect("plain", "ሰላም ")
+    desk.toggle()
+
+
+def power_geez(desk):
+    desk.use_layout("power-geez")
+    desk.toggle()
+    desk.type("slame nwe:: ")
+    desk.expect("plain", "ሰላም ነው። ")
+    # Turning Caps Lock off again leaves the letter unfinished.
+    desk.tap(CAPS)
+    desk.type("s")
+    desk.tap(CAPS)
+    desk.expect("plain", "ሰላም ነው። ", "ሸ")
+    desk.type("ero ")
+    desk.tap(CAPS)
+    desk.type("shwaTkwa ")
+    desk.tap(CAPS)
+    desk.expect("plain", "ሰላም ነው። ሽሮ ሿፀኳ ")
+
+    # Another field, and then off and on, give the keyboard back in between.
+    desk.tap(TAB)
+    desk.tap(TAB, SHIFT)
+    time.sleep(0.1)
+    desk.tap(CODES["a"], CTRL)
+    desk.type("le ")
+    desk.expect("plain", "ል ")
+    desk.toggle()
+    desk.toggle()
+    desk.type("l ")
+    desk.expect("plain", "ል ለ ")
+    desk.toggle()
+
+    desk.use_layout("default")
+    desk.toggle()
+    desk.type("l ")
+    desk.expect("plain", "ል ለ ል ")
+    desk.toggle()
+
+
+def layout_is_kept(desk):
+    """It changes at once, finishes the letter, and is still there after a restart."""
+    in_the_way = desk.dir + "/config/qelem/layout"
+    if os.path.exists(in_the_way):
+        os.remove(in_the_way)
+    os.makedirs(in_the_way)
+    failed = subprocess.run([QELEM, "layout", "power-geez"], env=desk.env, capture_output=True, text=True, timeout=5)
+    os.rmdir(in_the_way)
+    assert failed.returncode == 1 and "can't save" in failed.stderr, failed
+
+    desk.toggle()
+    desk.type("l")
+    desk.use_layout("power-geez")
+    desk.type("l")
+    desk.expect("plain", "ል", "ለ")
+    desk.type(" ")
+    desk.toggle()
+    desk.kill_qelem()
+    time.sleep(0.5)
+    desk.revive_qelem()
+    assert "* power-geez" in ask(desk, "layout"), ask(desk, "layout")
+    desk.toggle()
+    desk.type("l ")
+    desk.expect("plain", "ልለ ለ ")
+    desk.toggle()
+    desk.use_layout("default")
 
 
 def switching_finishes_the_letter(desk):
@@ -447,7 +521,7 @@ def desktop_dies(desk):
         assert "crashed" not in open(log, errors="replace").read(), "Qelem crashed"
 
 
-TESTS = [english, words, switching_finishes_the_letter, backspace, held_backspace, held_letter, filled_field_stays, quick_tabs,
+TESTS = [english, words, caps_lock, power_geez, layout_is_kept, switching_finishes_the_letter, backspace, held_backspace, held_letter, filled_field_stays, quick_tabs,
          letter_stays_behind, clicking_away, keys_while_the_focus_moves, password, shortcuts, instant_shortcuts, enter_after_letter, fast_typing, many_switches, killed, second_one_waits,
          diagnosing, commands, sign, tray, old_app, stops_cleanly, desktop_dies]
 
@@ -464,7 +538,7 @@ def main():
             if name in STARTS_QELEM and test is second_one_waits:
                 continue
             # There Qelem is a part of IBus, which switches and shows the language.
-            if name in USES_IBUS and test in (commands, sign, tray, stops_cleanly):
+            if name in USES_IBUS and test in (layout_is_kept, commands, sign, tray, stops_cleanly):
                 continue
             # Only these can lose IBus alone, or have apps that use XIM.
             if name == "gnome" and test is desktop_dies or name != "x11" and test is old_app:

@@ -11,7 +11,7 @@ QELEM = os.path.abspath(os.environ.get("QELEM", HERE + "/../../zig-out/bin/qelem
 CODES = dict(zip("1234567890-=", range(2, 14))) | dict(zip("qwertyuiop[]", range(16, 28)))
 CODES |= dict(zip("asdfghjkl;'`", range(30, 42))) | dict(zip("\\zxcvbnm,./", range(43, 54))) | {" ": 57}
 SHIFTED = dict(zip('!@#$%^&*()_+{}:"~|<>?', "1234567890-=[];'`\\,./"))
-BACKSPACE, TAB, ENTER, CTRL, SHIFT, SUPER, KP_ENTER = 14, 15, 28, 29, 42, 125, 96
+BACKSPACE, TAB, ENTER, CTRL, SHIFT, CAPS, SUPER, KP_ENTER = 14, 15, 28, 29, 42, 58, 125, 96
 
 NIRI = """
 input { keyboard { numlock; repeat-delay 300; repeat-rate 25; }; }
@@ -273,6 +273,18 @@ class Desk:
         """The keyboards that the user picked in IBus's settings."""
         command = ["gsettings", verb, "org.freedesktop.ibus.general", "preload-engines", *value]
         return subprocess.run(command, env=self.env, check=True, capture_output=True, text=True).stdout
+
+    def use_layout(self, name):
+        """As the user would: the command, or the desktop's list of keyboards."""
+        if self.name not in USES_IBUS:
+            return subprocess.run([QELEM, "layout", name], env=self.env, check=True, capture_output=True, text=True, timeout=5).stdout
+        engine = "qelem" if name == "default" else "qelem-" + name
+        if self.name == "x11":
+            self.ibus_list("set", f"['xkb:us::eng', '{engine}']")
+        else:
+            sources = f"[('xkb', 'us'), ('ibus', '{engine}')]"
+            subprocess.run(["gsettings", "set", "org.gnome.desktop.input-sources", "sources", sources], env=self.env, check=True)
+        time.sleep(1)
 
     def install_for_kwin(self):
         """Lets this test take pictures of the screen."""
