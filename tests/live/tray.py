@@ -63,6 +63,7 @@ seen["start"] = look()
 one = ask(icon[1], "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (ITEM, "Title")), "(v)")
 assert one == ("Qelem",), one
 after(lambda: ask(icon[1], ITEM, "Activate", GLib.Variant("(ii)", (0, 0)), "()"), "clicked")
-after(lambda: ask(seen["start"]["Menu"], MENU, "Event", GLib.Variant("(isvu)", (1, "clicked", GLib.Variant("i", 0), 0)), "()"), "chosen")
+for row, name in ((1, "chosen"), (4, "power-geez"), (3, "default")):
+    after(lambda: ask(seen["start"]["Menu"], MENU, "Event", GLib.Variant("(isvu)", (row, "clicked", GLib.Variant("i", 0), 0)), "()"), name)
 del seen["signals"]
 print(json.dumps(seen))

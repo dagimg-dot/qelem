@@ -376,10 +376,11 @@ def tray(desk):
     result = subprocess.run([sys.executable, HERE + "/tray.py"], env=desk.env, capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr[-600:]
     seen = json.loads(result.stdout)
-    for name, on in (("start", False), ("clicked", True), ("chosen", False)):
+    for name, on, layout in (("start", False, 0), ("clicked", True, 0), ("chosen", False, 0), ("power-geez", False, 1), ("default", False, 0)):
         icon = seen[name]
         assert icon["ToolTip"][2] == ("Qelem: Amharic" if on else "Qelem: English"), icon
-        assert [row[1].get("label") for row in icon["rows"]] == ["Amharic", None, "Quit Qelem"], icon["rows"]
+        assert [row[1].get("label") for row in icon["rows"]] == ["Amharic", None, "Qelem (default)", "Qelem (Power Ge'ez)", None, "Quit Qelem"], icon["rows"]
+        assert [row[1]["toggle-state"] for row in icon["rows"][2:4]] == [layout == 0, layout == 1], icon["rows"]
         assert icon["rows"][0][1]["toggle-state"] == on, icon["rows"]
         # Four dots lit take more ink than one.
         assert all(right_size for _, _, right_size, _ in icon["IconPixmap"]) and len(icon["IconPixmap"]) == 2, icon["IconPixmap"]

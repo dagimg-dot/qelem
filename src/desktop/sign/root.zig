@@ -2,6 +2,7 @@
 //! for a moment when it changes. Runs on a thread and connections of its own,
 //! so a stuck tray or a failed drawing never holds up a key.
 const std = @import("std");
+const Layout = @import("session").Layout;
 const Osd = @import("Osd.zig");
 const Tray = @import("Tray.zig");
 
@@ -10,11 +11,13 @@ const Sign = @This();
 const log = std.log.scoped(.sign);
 
 on: std.atomic.Value(bool) = .init(false),
+layout: std.atomic.Value(Layout) = .init(.default),
 /// Wakes the thread. Null when there is none.
 wake: ?std.c.fd_t = null,
 
 /// Without a tray or a way to draw, there is just less to see.
-pub fn start(sign: *Sign) void {
+pub fn start(sign: *Sign, layout: Layout) void {
+    sign.layout.store(layout, .release);
     const nonblock = 0o4000;
     const cloexec = 0o2000000;
     const wake = std.c.eventfd(0, nonblock | cloexec);
@@ -31,6 +34,15 @@ pub fn start(sign: *Sign) void {
 
 pub fn show(sign: *Sign, on: bool) void {
     sign.on.store(on, .release);
+    sign.wakeUp();
+}
+
+pub fn setLayout(sign: *Sign, layout: Layout) void {
+    sign.layout.store(layout, .release);
+    sign.wakeUp();
+}
+
+fn wakeUp(sign: *Sign) void {
     const one: u64 = 1;
     if (sign.wake) |wake| _ = std.c.write(wake, @ptrCast(&one), @sizeOf(u64));
 }
@@ -39,7 +51,7 @@ pub fn show(sign: *Sign, on: bool) void {
 var tray_memory: Tray = undefined;
 
 fn run(sign: *Sign, wake: std.c.fd_t) void {
-    var shown = sign.on.load(.acquire);
+    var shown: Tray.State = .{ .on = sign.on.load(.acquire), .layout = sign.layout.load(.acquire) };
 
     var osd_memory: Osd = undefined;
     var osd: ?*Osd = if (osd_memory.open()) &osd_memory else null;
@@ -73,13 +85,13 @@ fn run(sign: *Sign, wake: std.c.fd_t) void {
 
         var count: u64 = undefined;
         _ = std.c.read(wake, @ptrCast(&count), @sizeOf(u64));
-        const on = sign.on.load(.acquire);
-        if (on == shown) continue;
-        shown = on;
+        const now: Tray.State = .{ .on = sign.on.load(.acquire), .layout = sign.layout.load(.acquire) };
+        if (std.meta.eql(now, shown)) continue;
+        defer shown = now;
 
-        if (osd) |o| o.show(on);
+        if (now.on != shown.on) if (osd) |o| o.show(now.on);
         // If this fails, `handle` finds out.
-        if (tray) |t| t.show(on) catch {};
+        if (tray) |t| t.show(now) catch {};
     }
 }
 

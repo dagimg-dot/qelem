@@ -2,6 +2,7 @@
 //! what the shared `Session` decides, and passes the rest on. Both versions of
 //! the protocol hand over keys in the same way, so this part is theirs in common.
 const std = @import("std");
+const Layout = @import("session").Layout;
 const Session = @import("session").Session;
 const nowMs = @import("../clock.zig").nowMs;
 const wl = @import("../wl.zig");
@@ -80,8 +81,12 @@ pub fn listen(keyboard: *Keyboard, grab: *wl.Proxy) void {
 /// The compositor has the keyboard back.
 pub fn reset(keyboard: *Keyboard) void {
     if (keyboard.keymap) |keymap| keymap.free();
-    // The speed belongs to the user, not to this grab.
-    keyboard.* = .{ .out = keyboard.out, .repeat = .{ .rate = keyboard.repeat.rate, .delay = keyboard.repeat.delay } };
+    // The speed and the layout belong to the user, not to this grab.
+    keyboard.* = .{
+        .out = keyboard.out,
+        .session = .{ .letter = .{ .layout = keyboard.session.letter.layout } },
+        .repeat = .{ .rate = keyboard.repeat.rate, .delay = keyboard.repeat.delay },
+    };
 }
 
 /// Whether the app thinks a key is down that we have to bring up again.
@@ -91,6 +96,10 @@ pub fn anyDown(keyboard: *const Keyboard) bool {
 
 pub fn finishLetter(keyboard: *Keyboard) void {
     keyboard.show(keyboard.session.finish());
+}
+
+pub fn setLayout(keyboard: *Keyboard, layout: Layout) void {
+    keyboard.show(keyboard.session.setLayout(layout));
 }
 
 /// Presses the held key again if it's time.
@@ -273,4 +282,11 @@ test "turning repeat off stops the key that is held" {
     onRepeatInfo(&keyboard, undefined, 0, 600);
     keyboard.tick(1);
     try std.testing.expectEqual(null, keyboard.repeat.at);
+}
+
+test "the layout stays when the compositor takes the keyboard back" {
+    var keyboard: Keyboard = .{ .out = undefined };
+    keyboard.setLayout(.power_geez);
+    keyboard.reset();
+    try std.testing.expectEqual(.power_geez, keyboard.session.letter.layout);
 }

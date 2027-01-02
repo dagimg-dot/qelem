@@ -5,10 +5,13 @@ const nowMs = @import("../clock.zig").nowMs;
 const wl = @import("../wl.zig");
 const compositor = @import("compositor.zig");
 const Control = @import("../Control.zig");
+const choice = @import("../choice.zig");
 const Sign = @import("../sign/root.zig");
 const Keyboard = @import("Keyboard.zig");
 const V1 = @import("v1.zig");
 const V2 = @import("v2.zig");
+
+const log = std.log.scoped(.wayland);
 
 pub const Error = error{
     /// There is no Wayland compositor here.
@@ -90,9 +93,11 @@ var sign: Sign = .{};
 
 fn serve(display: *wl.Display, control: Control, input_method: anytype) Error!void {
     const signals = stopSignals();
+    const layout = choice.load();
+    input_method.keyboard.setLayout(layout);
     // From here on the environment isn't changed any more, so another thread
     // may read it.
-    sign.start();
+    sign.start(layout);
 
     var stop_by: ?i64 = null;
     while (true) {
@@ -104,6 +109,12 @@ fn serve(display: *wl.Display, control: Control, input_method: anytype) Error!vo
         input_method.keyboard.flush();
         const wish = control.read(if (!input_method.on) .off else if (input_method.isBlocked()) .blocked else .on);
         if (stop_by == null and (wish.quit or stopping)) stop_by = now + patience_ms;
+
+        if (wish.layout) |wanted| {
+            input_method.keyboard.setLayout(wanted);
+            sign.setLayout(wanted);
+            if (!choice.save(wanted)) log.warn("can't save the layout, so it is for now only", .{});
+        }
 
         // Switching off finishes the letter and gives the keyboard back.
         const on = wish.on and stop_by == null;

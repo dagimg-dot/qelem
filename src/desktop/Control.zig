@@ -1,12 +1,29 @@
 //! How `qelem toggle` and the like reach the running keyboard: a socket in the
 //! user's runtime folder that takes one byte at a time.
 const std = @import("std");
+const Layout = @import("session").Layout;
 
 const Control = @This();
 
 fd: std.c.fd_t,
 
-pub const Command = enum(u8) { toggle = 't', on = '1', off = '0', status = '?', quit = 'q' };
+pub const Command = enum(u8) {
+    toggle = 't',
+    on = '1',
+    off = '0',
+    status = '?',
+    quit = 'q',
+    default_layout = 'd',
+    power_geez_layout = 'p',
+
+    /// The one that switches to `layout`.
+    pub fn choose(layout: Layout) Command {
+        return switch (layout) {
+            .default => .default_layout,
+            .power_geez => .power_geez_layout,
+        };
+    }
+};
 
 pub const State = enum(u8) {
     off = '0',
@@ -39,7 +56,7 @@ pub fn listen() Error!Control {
 }
 
 /// What the user wants by now.
-pub const Wish = struct { on: bool, quit: bool = false };
+pub const Wish = struct { on: bool, quit: bool = false, layout: ?Layout = null };
 
 /// Takes the commands that came in, and tells each sender the state after it.
 /// `now` is the state before.
@@ -57,6 +74,8 @@ pub fn read(control: Control, now: State) Wish {
             .off => wish.on = false,
             .status => {},
             .quit => wish.quit = true,
+            .default_layout => wish.layout = .default,
+            .power_geez_layout => wish.layout = .power_geez,
         }
 
         // The tray doesn't wait for an answer, so it has no address.

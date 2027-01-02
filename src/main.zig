@@ -10,6 +10,8 @@ const usage =
     \\qelem on          switches to Amharic
     \\qelem off         switches to English
     \\qelem status      says "amharic" or "english"
+    \\qelem layout      says which layout you type with, and which there are
+    \\qelem layout NAME switches to that layout: default or power-geez
     \\qelem quit        stops the keyboard
     \\qelem diagnose    finds out why Amharic doesn't work
     \\qelem type        turns the keys on standard input into Amharic. Takes a
@@ -63,7 +65,7 @@ fn crash(message: []const u8, address: ?usize) noreturn {
     std.c._exit(134);
 }
 
-const Command = enum { toggle, on, off, status, quit, diagnose, type, ibus, version, @"--version", help, @"--help", @"-h" };
+const Command = enum { toggle, on, off, status, layout, quit, diagnose, type, ibus, version, @"--version", help, @"--help", @"-h" };
 
 pub fn main(init: std.process.Init) !void {
     var args = init.minimal.args.iterate();
@@ -77,12 +79,41 @@ pub fn main(init: std.process.Init) !void {
             const state = desktop.Control.ask(@field(desktop.Control.Command, @tagName(command))) catch |err| fail(explain(err));
             if (command == .status) try std.Io.File.stdout().writeStreamingAll(init.io, if (state == .off) "english\n" else "amharic\n");
         },
+        .layout => if (args.next()) |name| try chooseLayout(init.io, name) else try showLayouts(init.io),
         .diagnose => try diagnose(init),
         .version, .@"--version" => try std.Io.File.stdout().writeStreamingAll(init.io, "qelem " ++ about.version ++ "\n"),
         .help, .@"--help", .@"-h" => try help(init),
         .ibus => desktop.runIBus() catch |err| fail(explain(err)),
         .type => try typeLines(init.io, if (args.next()) |name| engine.Layout.named(name) orelse fail(no_such_layout) else .default),
     }
+}
+
+fn showLayouts(io: std.Io) !void {
+    var buf: [512]u8 = undefined;
+    var out = std.Io.File.stdout().writerStreaming(io, &buf);
+    const chosen = desktop.choice.load();
+    for (std.enums.values(engine.Layout)) |layout| {
+        try out.interface.print("{s} {s: <12}{s}\n", .{ if (layout == chosen) "*" else " ", layout.name(), layout.title() });
+    }
+    if (desktop.Control.ask(.status)) |_| {} else |_| try out.interface.writeAll("On GNOME and X11, your input sources decide instead.\n");
+    try out.interface.flush();
+}
+
+/// Saves it here and not only in the running keyboard, which can't say if that
+/// failed.
+fn chooseLayout(io: std.Io, name: []const u8) !void {
+    const layout = engine.Layout.named(name) orelse fail(no_such_layout);
+    if (!desktop.choice.save(layout)) fail("qelem: can't save the layout in ~/.config/qelem\n");
+    if (desktop.Control.ask(.choose(layout))) |_| return else |err| switch (err) {
+        error.NotRunning, error.NoRuntimeDir => {},
+        else => fail(explain(err)),
+    }
+
+    try std.Io.File.stdout().writeStreamingAll(io,
+        \\Saved. Qelem isn't running, and will start with this layout.
+        \\On GNOME and X11, choose it in your input sources instead.
+        \\
+    );
 }
 
 fn help(init: std.process.Init) !void {

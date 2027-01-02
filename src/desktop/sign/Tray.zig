@@ -2,6 +2,7 @@
 //! Wayland show. A click switches, and the menu does too. A click goes the way
 //! of `qelem toggle`, because the keyboard is on another thread.
 const std = @import("std");
+const Layout = @import("session").Layout;
 const dbus = @import("../dbus.zig");
 const Control = @import("../Control.zig");
 const mark = @import("mark.zig");
@@ -15,17 +16,20 @@ const item_path = "/StatusNotifierItem";
 const menu_path = "/MenuBar";
 
 connection: dbus.Connection,
-on: bool,
+state: State,
 /// The icon files are installed, so the tray can give them its own colour.
 installed: bool,
 /// Goes up whenever the menu changes.
 revision: u32 = 1,
 
-pub fn open(tray: *Tray, on: bool) dbus.Error!void {
+/// What the icon and its menu show.
+pub const State = struct { on: bool, layout: Layout };
+
+pub fn open(tray: *Tray, state: State) dbus.Error!void {
     var buf: [512]u8 = undefined;
     try tray.connection.open(try busAddress(&buf));
     errdefer tray.connection.close();
-    tray.on = on;
+    tray.state = state;
     tray.installed = iconsInstalled();
     tray.revision = 1;
 
@@ -50,8 +54,8 @@ fn register(tray: *Tray) dbus.Error!void {
     }, &body);
 }
 
-pub fn show(tray: *Tray, on: bool) dbus.Error!void {
-    tray.on = on;
+pub fn show(tray: *Tray, state: State) dbus.Error!void {
+    tray.state = state;
     tray.revision +%= 1;
     for ([_][]const u8{ "NewIcon", "NewToolTip" }) |member| {
         try tray.connection.send(.{ .kind = .signal, .path = item_path, .interface = item_interface, .member = member }, &.{});
@@ -100,7 +104,7 @@ pub fn handle(tray: *Tray) dbus.Error!void {
         .GetLayout => {
             const parent = message.body.uint();
             answer.uint(tray.revision);
-            tray.layout(&answer, parent);
+            tray.menu(&answer, parent);
             signature = "u(ia{sv}av)";
         },
         .GetGroupProperties => {
@@ -121,8 +125,10 @@ pub fn handle(tray: *Tray) dbus.Error!void {
             const row = std.enums.fromInt(Row, message.body.uint());
             if (std.mem.eql(u8, message.body.string(), "clicked")) switch (row orelse .line) {
                 .amharic => Control.tell(.toggle) catch {},
+                .default_layout => Control.tell(.default_layout) catch {},
+                .power_geez_layout => Control.tell(.power_geez_layout) catch {},
                 .quit => Control.tell(.quit) catch {},
-                .line => {},
+                .line, .second_line => {},
             };
         },
     }
@@ -144,11 +150,11 @@ fn property(tray: *const Tray, out: *dbus.Writer, name: Property) void {
         .Id => stringValue(out, "qelem"),
         .Title => stringValue(out, "Qelem"),
         .Status => stringValue(out, "Active"),
-        .IconName => stringValue(out, if (!tray.installed) "" else if (tray.on) "qelem-amharic-symbolic" else "qelem-english-symbolic"),
+        .IconName => stringValue(out, if (!tray.installed) "" else if (tray.state.on) "qelem-amharic-symbolic" else "qelem-english-symbolic"),
         .IconPixmap => {
             out.signature("a(iiay)");
             const pictures = out.array(8);
-            if (!tray.installed) for ([_]u32{ 22, 44 }) |size| picture(out, size, tray.on);
+            if (!tray.installed) for ([_]u32{ 22, 44 }) |size| picture(out, size, tray.state.on);
             out.end(pictures);
         },
         .ToolTip => {
@@ -156,7 +162,7 @@ fn property(tray: *const Tray, out: *dbus.Writer, name: Property) void {
             out.structure();
             out.string("");
             out.end(out.array(8));
-            out.string(if (tray.on) "Qelem: Amharic" else "Qelem: English");
+            out.string(if (tray.state.on) "Qelem: Amharic" else "Qelem: English");
             out.string("");
         },
         .ItemIsMenu => {
@@ -195,11 +201,11 @@ fn picture(out: *dbus.Writer, size: u32, on: bool) void {
     out.end(pixels);
 }
 
-const Row = enum(u32) { amharic = 1, line = 2, quit = 3 };
+const Row = enum(u32) { amharic = 1, line, default_layout, power_geez_layout, second_line, quit };
 const rows = std.enums.values(Row);
 
 /// Writes a row and what is in it. 0 is the menu itself.
-fn layout(tray: *const Tray, out: *dbus.Writer, id: u32) void {
+fn menu(tray: *const Tray, out: *dbus.Writer, id: u32) void {
     out.structure();
     out.uint(id);
     if (std.enums.fromInt(Row, id)) |row| {
@@ -214,7 +220,7 @@ fn layout(tray: *const Tray, out: *dbus.Writer, id: u32) void {
     const children = out.array(1);
     for (rows) |row| {
         out.signature("(ia{sv}av)");
-        tray.layout(out, @backingInt(row));
+        tray.menu(out, @backingInt(row));
     }
     out.end(children);
 }
@@ -224,16 +230,25 @@ fn rowProperties(tray: *const Tray, out: *dbus.Writer, row: Row) void {
     switch (row) {
         .amharic => {
             entry(out, "label", "Amharic");
-            entry(out, "toggle-type", "checkmark");
-            out.structure();
-            out.string("toggle-state");
-            out.signature("i");
-            out.uint(@intFromBool(tray.on));
+            toggle(out, "checkmark", tray.state.on);
         },
-        .line => entry(out, "type", "separator"),
+        inline .default_layout, .power_geez_layout => |which| {
+            const layout: Layout = if (which == .default_layout) .default else .power_geez;
+            entry(out, "label", layout.title());
+            toggle(out, "radio", tray.state.layout == layout);
+        },
+        .line, .second_line => entry(out, "type", "separator"),
         .quit => entry(out, "label", "Quit Qelem"),
     }
     out.end(properties);
+}
+
+fn toggle(out: *dbus.Writer, kind: []const u8, on: bool) void {
+    entry(out, "toggle-type", kind);
+    out.structure();
+    out.string("toggle-state");
+    out.signature("i");
+    out.uint(@intFromBool(on));
 }
 
 fn entry(out: *dbus.Writer, key: []const u8, value: []const u8) void {
@@ -269,7 +284,7 @@ fn hasIcon(dir: []const u8, below: []const u8) bool {
 
 test "the pictures fit in a message" {
     var tray: Tray = undefined;
-    tray.on = true;
+    tray.state = .{ .on = true, .layout = .default };
     tray.installed = false;
     var body: dbus.Writer = .{};
     for (propertiesOf(item_interface)) |name| {
