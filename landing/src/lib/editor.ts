@@ -16,12 +16,15 @@ export class Editor {
 	/** That letter, and where it stands in the text. Empty after an apostrophe. */
 	pending = "";
 	#from = 0;
+	/** Caps Lock, from the keyboard or from the page. Only some layouts use it. */
+	caps = false;
 
 	/** The text before the last change, for keyboards that change it on their own. */
 	#before: string;
 	#past: Moment[] = [];
 	#future: Moment[] = [];
 	#kind = "";
+	/** Caps Lock of the keyboard itself, which turns its `s` into `S`. */
 	#capsLock = false;
 
 	constructor(
@@ -30,6 +33,8 @@ export class Editor {
 		readonly changed: () => void,
 	) {
 		this.#before = area.value;
+		addEventListener("keydown", (event) => this.#followCapsLock(event), true);
+		addEventListener("keyup", (event) => this.#followCapsLock(event), true);
 		area.addEventListener("keydown", (event) => this.#keydown(event));
 		area.addEventListener("beforeinput", (event) => this.#beforeInput(event));
 		area.addEventListener("input", (event) => {
@@ -49,7 +54,7 @@ export class Editor {
 			if (!waiting) this.finish();
 			this.#remember("type");
 
-			const { done, pending, text } = this.engine.press(key);
+			const { done, pending, text } = this.engine.press(key, this.caps);
 			const start = waiting ? this.#from : this.area.selectionStart;
 			const end = waiting ? start + this.pending.length : this.area.selectionEnd;
 			this.area.setRangeText(text, start, end, "end");
@@ -60,6 +65,18 @@ export class Editor {
 			this.held = held > 0 ? (this.held + key).slice(-held) : "";
 		}
 		this.#done();
+	}
+
+	/** Types an example, in which `|` stands for Caps Lock. */
+	play(keys: string) {
+		const { caps } = this;
+		this.caps = false;
+		for (const key of keys) {
+			if (key === "|") this.caps = !this.caps;
+			else this.press(key);
+		}
+		this.caps = caps;
+		this.changed();
 	}
 
 	/** Puts in text that isn't typed, such as a new line. */
@@ -134,8 +151,14 @@ export class Editor {
 		this.changed();
 	}
 
+	#followCapsLock(event: KeyboardEvent) {
+		const on = event.getModifierState("CapsLock");
+		if (on === this.#capsLock) return;
+		this.#capsLock = this.caps = on;
+		this.changed();
+	}
+
 	#keydown(event: KeyboardEvent) {
-		this.#capsLock = event.getModifierState("CapsLock");
 		if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
 
 		// The browser only knows its own changes, so undo is ours.
@@ -154,7 +177,7 @@ export class Editor {
 			case "insertText":
 				if (data && ASCII.test(data)) {
 					event.preventDefault();
-					// `s` and `S` are different letters, so a forgotten Caps Lock would spell another word.
+					// `s` and `S` are different letters, so Caps Lock is undone here and the layout decides.
 					const swap = this.#capsLock && isOn() && /^[a-z]$/i.test(data);
 					return this.press(swap ? (data < "a" ? data.toLowerCase() : data.toUpperCase()) : data);
 				}

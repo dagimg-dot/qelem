@@ -30,6 +30,9 @@ export const online = {
 	imageAlt: "The online keyboard with ሰላም typed on it. The keys that make the next letter are white.",
 };
 
+/** The typing page with Power Ge'ez chosen. See Write.astro. */
+export const onlinePower = `${online.path}?layout=power-geez`;
+
 export const installCmd =
 	"curl -fsSL https://tryqelem.netlify.app/install.sh | sh";
 

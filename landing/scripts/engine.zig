@@ -2,6 +2,7 @@
 //! the same code as the keyboard, so the two can't drift apart.
 const std = @import("std");
 const Engine = @import("engine").Engine;
+const Layout = @import("engine").Layout;
 
 /// The page writes the keys here.
 var keys: [2048]u8 = undefined;
@@ -20,25 +21,34 @@ export fn textAt() [*]const u8 {
     return &text;
 }
 
-/// Types the first `len` keys. Returns how long the text is, in bytes.
-export fn run(len: usize) usize {
+/// Types the first `len` keys. Returns how long the text is, in bytes. In a
+/// layout that uses Caps Lock, `|` stands for that key.
+export fn run(len: usize, layout: Layout) usize {
     var writer: std.Io.Writer = .fixed(&text);
-    var engine: Engine = .{};
+    var engine: Engine = .{ .layout = layout };
+    var caps = false;
 
-    for (keys[0..@min(len, keys.len)]) |key| pressInto(&engine, key, &writer);
+    for (keys[0..@min(len, keys.len)]) |key| {
+        if (key == '|' and layout.usesCapsLock()) caps = !caps else pressInto(&engine, key, caps, &writer);
+    }
     return writePending(&engine, &writer);
+}
+
+/// Changes the layout of the live keyboard, and forgets its letter.
+export fn setLayout(layout: Layout) void {
+    live = .{ .layout = layout };
 }
 
 /// Types one key on the live keyboard. Returns how long the text is that takes
 /// the place of the unfinished letter.
-export fn press(key: u8) usize {
-    return pressOnce(&live, key);
+export fn press(key: u8, caps: bool) usize {
+    return pressOnce(&live, key, caps);
 }
 
 /// What `press` would do, without doing it.
-export fn peek(key: u8) usize {
+export fn peek(key: u8, caps: bool) usize {
     var copy = live;
-    return pressOnce(&copy, key);
+    return pressOnce(&copy, key, caps);
 }
 
 /// Takes back one key. False if the page should delete instead.
@@ -58,14 +68,14 @@ export fn heldLen() usize {
     return live.len;
 }
 
-fn pressOnce(engine: *Engine, key: u8) usize {
+fn pressOnce(engine: *Engine, key: u8, caps: bool) usize {
     var writer: std.Io.Writer = .fixed(&text);
-    pressInto(engine, key, &writer);
+    pressInto(engine, key, caps, &writer);
     return writePending(engine, &writer);
 }
 
-fn pressInto(engine: *Engine, key: u8, writer: *std.Io.Writer) void {
-    const result = engine.press(key, false);
+fn pressInto(engine: *Engine, key: u8, caps: bool, writer: *std.Io.Writer) void {
+    const result = engine.press(key, caps);
     writer.writeAll(result.commit.slice()) catch unreachable;
     if (result.forward) writer.writeByte(key) catch unreachable;
 }

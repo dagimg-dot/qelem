@@ -1,0 +1,112 @@
+---
+/** Lets people choose the layout they type with. The browser remembers it for every page. */
+import type { Layout } from "../lib/engine";
+
+interface Props {
+	/** Leaves out the word in front. */
+	compact?: boolean;
+}
+const { compact = false } = Astro.props;
+
+const layouts: { id: Layout; name: string }[] = [
+	{ id: "default", name: "Default" },
+	{ id: "power-geez", name: "Power Ge'ez" },
+];
+---
+
+<!-- Before anything shows, so the page doesn't change its layout in front of the reader. -->
+<script is:inline>
+	try {
+		// A link can ask for a layout. That counts as choosing it, so it goes from the address.
+		const asked = new URLSearchParams(location.search).get("layout");
+		if (asked) {
+			document.documentElement.dataset.layout = asked;
+			history.replaceState(history.state, "", location.pathname + location.hash);
+			localStorage.setItem("layout", asked);
+		}
+		document.documentElement.dataset.layout = localStorage.getItem("layout") ?? "default";
+	} catch {}
+</script>
+
+<div class="layouts" role="radiogroup" aria-labelledby="layout">
+	<span id="layout" class:list={{ hidden: compact }}>Layout</span>
+	{
+		layouts.map(({ id, name }) => (
+			<label>
+				<input type="radio" name="layout" value={id} checked={id === "default"} autocomplete="off" />
+				<span>{name}</span>
+			</label>
+		))
+	}
+</div>
+
+<script>
+	import { layout } from "../lib/layout";
+
+	for (const choice of document.querySelectorAll<HTMLInputElement>('[name="layout"]')) {
+		choice.checked = choice.value === layout();
+		choice.addEventListener("change", () => {
+			document.documentElement.dataset.layout = choice.value;
+			document.dispatchEvent(new Event("qelem-layout"));
+			try {
+				localStorage.setItem("layout", choice.value);
+			} catch {
+				// Not allowed to store anything, so the choice is for now only.
+			}
+		});
+	}
+</script>
+
+<style>
+	.layouts {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 16px;
+	}
+
+	.layouts > span {
+		margin-right: 8px;
+	}
+
+	.layouts label {
+		position: relative;
+	}
+
+	.layouts input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+
+	.layouts label span {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 16px;
+		border-radius: var(--radius);
+		background: var(--well);
+		font-weight: 560;
+		white-space: nowrap;
+	}
+
+	.layouts :checked + span {
+		background: var(--ink);
+		color: var(--ground);
+	}
+
+	.layouts :focus-visible + span {
+		outline: 3px solid var(--ink);
+		outline-offset: 3px;
+	}
+
+	@media (hover: hover) {
+		.layouts label:hover span {
+			box-shadow: inset 0 0 0 2px var(--ink);
+		}
+	}
+</style>

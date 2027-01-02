@@ -7,15 +7,23 @@ export interface Typed {
 	text: string;
 }
 
-export type Type = (keys: string) => Typed;
+/** In the order of engine/layout.zig. */
+const layouts = ["default", "power-geez"] as const;
+export type Layout = (typeof layouts)[number];
+
+export type Type = (keys: string, layout?: Layout) => Typed;
+/** `key` is what it types without Caps Lock. */
+export type Press = (key: string, caps?: boolean) => Typed;
 
 export interface Engine {
-	/** Types all of `keys` from the start. */
+	/** Types all of `keys` from the start. In power-geez, `|` stands for Caps Lock. */
 	type: Type;
 	/** Types one key after the ones before it. The result takes the place of the last `pending`. */
-	press: Type;
+	press: Press;
 	/** What `press` would do, without doing it. */
-	peek: Type;
+	peek: Press;
+	/** Changes what `press` types with, and forgets its letter. */
+	setLayout(layout: Layout): void;
 	/** Takes back one key. Null if there is none, and the page should delete instead. */
 	back(): Typed | null;
 	/** Finishes the letter. */
@@ -28,9 +36,10 @@ interface Exports {
 	memory: WebAssembly.Memory;
 	keysAt(): number;
 	textAt(): number;
-	run(len: number): number;
-	press(key: number): number;
-	peek(key: number): number;
+	run(len: number, layout: number): number;
+	setLayout(layout: number): void;
+	press(key: number, caps: number): number;
+	peek(key: number, caps: number): number;
 	backspace(): number;
 	reset(): void;
 	heldLen(): number;
@@ -55,14 +64,15 @@ export async function load(source: BufferSource | Response): Promise<Engine> {
 	}
 
 	return {
-		type(keys) {
+		type(keys, layout = "default") {
 			// The engine takes ASCII, as a keyboard sends it. Anything pasted in from elsewhere goes.
 			const ascii = keys.replace(/[^ -~]/g, "").slice(-MAX_KEYS);
 			new Uint8Array(wasm.memory.buffer, wasm.keysAt(), MAX_KEYS).set(encoder.encode(ascii));
-			return read(wasm.run(ascii.length));
+			return read(wasm.run(ascii.length, layouts.indexOf(layout)));
 		},
-		press: (key) => read(wasm.press(key.charCodeAt(0))),
-		peek: (key) => read(wasm.peek(key.charCodeAt(0))),
+		press: (key, caps = false) => read(wasm.press(key.charCodeAt(0), Number(caps))),
+		peek: (key, caps = false) => read(wasm.peek(key.charCodeAt(0), Number(caps))),
+		setLayout: (layout) => wasm.setLayout(layouts.indexOf(layout)),
 		back: () => (wasm.backspace() ? read(wasm.pendingLen()) : null),
 		finish: () => wasm.reset(),
 		held: () => wasm.heldLen(),

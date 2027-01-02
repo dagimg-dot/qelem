@@ -64,6 +64,10 @@ export const typingQuestions: Question[] = [
 		answer: `Put a backtick before the number: \`2018 gives ${am("`2018")}. It works up to 99,999,999.`,
 	},
 	{
+		ask: "Can I type with the Power Ge'ez layout?",
+		answer: `Yes. Choose Power Ge'ez above the text. A consonant alone is the first form there, so slame gives ${type("slame", "power-geez").text}, and Caps Lock gives more letters, such as ${type("|s", "power-geez").text} and ${type("|t", "power-geez").text}. The other answers here are for the default layout.`,
+	},
+	{
 		ask: "Can I use it on a phone?",
 		answer: "Yes. Open this page in your phone's browser and tap the keys on it. There is nothing to install.",
 	},

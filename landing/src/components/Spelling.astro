@@ -1,60 +1,93 @@
 ---
 /** What the keys alone don't tell. Every example types itself when it is clicked. */
 import { type } from "../lib/build-engine";
+import type { Layout } from "../lib/engine";
+import Keys from "./Keys.astro";
 
-const rules = [
-	{ keys: ["ssra", "Tbeb"], title: "Some sounds have two letters", text: "Double s, h or S for the twin: ሥ, ኀ, ፀ. Capitals are letters of their own: ጥ is T and ት is t." },
-	{ keys: ["mel'ak", "melak"], title: "An apostrophe keeps letters apart", text: "With it you write መልአክ, angel. Without it the vowel joins the consonant, and you get መላክ, to send." },
-	{ keys: ["bEt", "beet", "biet"], title: "The fifth vowel has three spellings", text: "E, ee and ie are the same. Use the one that comes to mind first." },
-	{ keys: ["behuala", "quanqua"], title: "Write ua for the letters with a wa sound", text: "It works after nearly every consonant. A capital W does the same." },
+interface Guide {
+	layout: Layout;
+	rules: { keys: string[]; title: string; text: string }[];
+	lead: string;
+	marks: string[];
+	numbers: string[];
+}
+
+const guides: Guide[] = [
+	{
+		layout: "default",
+		rules: [
+			{ keys: ["ssra", "Tbeb"], title: "Some sounds have two letters", text: "Double s, h or S for the twin: ሥ, ኀ, ፀ. Capitals are letters of their own: ጥ is T and ት is t." },
+			{ keys: ["mel'ak", "melak"], title: "An apostrophe keeps letters apart", text: "With it you write መልአክ, angel. Without it the vowel joins the consonant, and you get መላክ, to send." },
+			{ keys: ["bEt", "beet", "biet"], title: "The fifth vowel has three spellings", text: "E, ee and ie are the same. Use the one that comes to mind first." },
+			{ keys: ["behuala", "quanqua"], title: "Write ua for the letters with a wa sound", text: "It works after nearly every consonant. A capital W does the same." },
+		],
+		lead: "A dot ends the sentence, but stays a dot in 3.5. A backtick turns the number after it into Ge'ez.",
+		marks: [".", ",", ";", ":-", "-:", "`?", "`:", "**", ".'"],
+		numbers: ["`1", "`10", "`100", "`2018"],
+	},
+	{
+		layout: "power-geez",
+		rules: [
+			{ keys: ["slame", "Tebbe"], title: "A consonant alone is the first form", text: "s by itself is ሰ. For ስ, press e after it." },
+			{ keys: ["xmareNa", "XaYene"], title: "Words that start with a vowel need x", text: "x is አ and X is ዐ. Put the vowel after it. A vowel by itself types nothing." },
+			{ keys: ["|se|ro", "m|te|Hfe"], title: "Caps Lock gives five more consonants", text: "With it on, s is ሸ, t is ጸ, T is ፀ, h is ኀ and H is ኸ. Here, underlined keys are typed with Caps Lock on." },
+			{ keys: ["b|hwa|la", "|qwa|ne|qwa|"], title: "Write wa for the letters with a wa sound", text: "Caps Lock has to be on for the w and the a. Without it, kwa gives two letters, ከዋ." },
+		],
+		lead: "Two colons end the sentence, and @ is ኧ. With Caps Lock on, 1 is ፻, 2 to 9 are ፳ to ፺ and 0 is ፼. For any other number, put a backtick before it.",
+		marks: ["::", ":", ",", ";", "-", ".", "<", ">", "@"],
+		numbers: ["|1", "|2", "|9", "|0", "`1", "`2018"],
+	},
 ];
-
-const marks = [".", ",", ";", ":-", "-:", "`?", "`:", "**", ".'"];
-const numbers = ["`1", "`10", "`100", "`2018"];
 ---
 
 <section class="section" id="spelling">
 	<div class="wrap">
 		<h2>Spell it the way you say it.</h2>
-		<dl>
-			{
-				rules.map(({ keys, title, text }) => (
-					<div>
-						<dt>{title}</dt>
-						<dd>{text}</dd>
-						<dd class="examples">
-							{keys.map((word) => (
-								<button type="button" data-keys={word} data-word>
-									<b lang="am">{type(word).text}</b>
-									<kbd>{word}</kbd>
-								</button>
-							))}
-						</dd>
-					</div>
-				))
-			}
-		</dl>
+		{
+			guides.map(({ layout, rules }) => (
+				<dl data-for={layout}>
+					{rules.map(({ keys, title, text }) => (
+						<div>
+							<dt>{title}</dt>
+							<dd>{text}</dd>
+							<dd class="examples">
+								{keys.map((word) => (
+									<button type="button" data-keys={word} data-word>
+										<b lang="am">{type(word, layout).text}</b>
+										<Keys keys={word} />
+									</button>
+								))}
+							</dd>
+						</div>
+					))}
+				</dl>
+			))
+		}
 	</div>
 </section>
 
 <section class="section" id="marks">
 	<div class="wrap">
 		<h2>Marks and numbers.</h2>
-		<p class="lead">A dot ends the sentence, but stays a dot in 3.5. A backtick turns the number after it into Ge'ez.</p>
-		<div class="signs">
-			{
-				[marks, numbers].map((list) => (
-					<div class="examples">
-						{list.map((keys) => (
-							<button type="button" data-keys={keys}>
-								<b lang="am">{type(keys).text}</b>
-								<kbd>{keys}</kbd>
-							</button>
+		{
+			guides.map(({ layout, lead, marks, numbers }) => (
+				<div data-for={layout}>
+					<p class="lead">{lead}</p>
+					<div class="signs">
+						{[marks, numbers].map((list) => (
+							<div class="examples">
+								{list.map((keys) => (
+									<button type="button" data-keys={keys}>
+										<b lang="am">{type(keys, layout).text}</b>
+										<Keys keys={keys} />
+									</button>
+								))}
+							</div>
 						))}
 					</div>
-				))
-			}
-		</div>
+				</div>
+			))
+		}
 	</div>
 </section>
 
@@ -114,11 +147,6 @@ const numbers = ["`1", "`10", "`100", "`2018"];
 		font-size: clamp(34px, 3.4vw, 54px);
 		font-weight: 400;
 		line-height: 1.2;
-	}
-
-	kbd {
-		font-family: var(--mono);
-		font-size: 15px;
 	}
 
 	.signs {

@@ -1,0 +1,17 @@
+---
+/** Keys to press. `|` stands for Caps Lock, and what is typed with it on is underlined. */
+const { keys } = Astro.props as { keys: string };
+---
+
+<kbd>{keys.split("|").map((part, i) => (i % 2 ? <u>{part}</u> : part))}</kbd>
+
+<style>
+	kbd {
+		font-family: var(--mono);
+		font-size: 15px;
+	}
+
+	u {
+		text-underline-offset: 0.3em;
+	}
+</style>

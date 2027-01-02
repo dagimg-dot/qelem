@@ -2,6 +2,7 @@
 import Weave from "./Weave.astro";
 import { type } from "../lib/build-engine";
 import { keyboard, rows } from "../lib/letters";
+import { onlinePower } from "../site";
 
 const keys = keyboard(type);
 const first = "l";
@@ -45,6 +46,8 @@ const first = "l";
 				))
 			}
 		</div>
+
+		<p class="other">Used to Power Ge'ez? <a href={onlinePower}>Type online with its keys</a>.</p>
 	</div>
 	<script type="application/json" class="data" set:html={JSON.stringify(keys)} />
 </section>
@@ -177,6 +180,10 @@ const first = "l";
 		display: grid;
 		gap: 8px;
 		margin-top: 20px;
+	}
+
+	.other {
+		margin-top: 32px;
 	}
 
 	.row {

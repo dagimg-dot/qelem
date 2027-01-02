@@ -1,5 +1,6 @@
 ---
 import Header from "./Header.astro";
+import Layouts from "./Layouts.astro";
 import { online } from "../site";
 ---
 
@@ -22,7 +23,10 @@ import { online } from "../site";
 		</div>
 
 		<div class="try">
-			<label for="keys">Type here with English letters</label>
+			<div class="above">
+				<label for="keys">Type here with English letters</label>
+				<Layouts compact />
+			</div>
 			<input
 				id="keys"
 				type="text"
@@ -45,15 +49,17 @@ import { online } from "../site";
 <script>
 	import { engine } from "../lib/engine";
 	import { Field } from "../lib/field";
+	import { layout, onLayout } from "../lib/layout";
 	import { isOn, onChange, setOn } from "../lib/power";
 
 	const hero = document.querySelector<HTMLElement>(".hero")!;
 	const canvas = hero.querySelector("canvas")!;
 	const stage = hero.querySelector<HTMLElement>(".stage")!;
-	const input = hero.querySelector("input")!;
+	const input = hero.querySelector<HTMLInputElement>("#keys")!;
 	const output = hero.querySelector("output")!;
 	const copy = hero.querySelector<HTMLButtonElement>(".result button")!;
-	const EXAMPLE = "Tbeb";
+	/** The keys for ጥበብ. */
+	const example = () => (layout() === "power-geez" ? "Tebbe" : "Tbeb");
 
 	const [{ type }, field] = await Promise.all([
 		engine(),
@@ -68,7 +74,7 @@ import { online } from "../site";
 
 	/** Shows what `keys` type. `open` says whether the last letter still waits for a key. */
 	function show(keys: string, open: boolean) {
-		const typed = isOn() ? type(keys) : { done: keys, pending: "", text: keys };
+		const typed = isOn() ? type(keys, layout()) : { done: keys, pending: "", text: keys };
 		output.textContent = typed.text;
 		output.lang = isOn() ? "am" : "en";
 
@@ -77,7 +83,44 @@ import { online } from "../site";
 		field?.show(word.slice(0, word.length - pending.length), pending);
 	}
 
-	const refresh = () => show(input.value || EXAMPLE, input.value !== "" && document.activeElement === input);
+	/** Caps Lock, and which of the keys in the field were typed with it on. */
+	let capsLock = false;
+	let before = input.value;
+	let caps: boolean[] = Array(before.length).fill(false);
+
+	for (const kind of ["keydown", "keyup"] as const) {
+		addEventListener(kind, (event) => (capsLock = event.getModifierState("CapsLock")), true);
+	}
+
+	/** Follows a change of the field: what stands between `start` and the caret is new. */
+	function followCaps(typed: boolean) {
+		const { value } = input;
+		const end = input.selectionEnd ?? value.length;
+		const after = value.length - end;
+		let start = 0;
+		while (start < Math.min(end, before.length - after) && before[start] === value[start]) start++;
+		caps.splice(start, before.length - after - start, ...Array(end - start).fill(typed && capsLock));
+		before = value;
+	}
+
+	/** The keys in the field as they are without Caps Lock. In Power Ge'ez `|` stands for it. */
+	function pressed() {
+		let keys = "";
+		let on = false;
+		input.value.split("").forEach((char, i) => {
+			const withCaps = caps[i] ?? false;
+			if (withCaps !== on && layout() === "power-geez") keys += "|";
+			on = withCaps;
+			if (!withCaps) keys += char;
+			else keys += char < "a" ? char.toLowerCase() : char.toUpperCase();
+		});
+		return keys;
+	}
+
+	function refresh() {
+		const keys = isOn() ? pressed() : input.value;
+		show(keys || example(), keys !== "" && document.activeElement === input);
+	}
 
 	/*
 	 * The first visit opens with the keyboard off: `Tbeb` in ink. Then it is switched on, and
@@ -92,15 +135,15 @@ import { online } from "../site";
 	}
 
 	async function open() {
-		show(EXAMPLE, false);
+		show(example(), false);
 		await sleep(900);
 		if (!opening) return;
 		setOn(true, document.querySelector(".tray"));
 
-		for (let n = 1; n <= EXAMPLE.length; n++) {
+		for (let n = 1; n <= example().length; n++) {
 			await sleep(n === 1 ? 420 : 190);
 			if (!opening) return;
-			show(EXAMPLE.slice(0, n), true);
+			show(example().slice(0, n), true);
 			field?.ring();
 		}
 		await sleep(420);
@@ -118,13 +161,14 @@ import { online } from "../site";
 	}
 
 	onChange(() => {
-		if (opening) return isOn() ? show(EXAMPLE[0], true) : undefined;
+		if (opening) return isOn() ? show(example()[0], true) : undefined;
 		refresh();
 		field?.ring();
 	});
 	document.querySelector(".tray")?.addEventListener("click", () => opening && endOpening(), { capture: true });
 
-	input.addEventListener("input", () => {
+	input.addEventListener("input", (event) => {
+		followCaps((event as InputEvent).inputType === "insertText");
 		skipOpening();
 		refresh();
 		field?.ring();
@@ -135,13 +179,22 @@ import { online } from "../site";
 	});
 	input.addEventListener("blur", refresh);
 
+	const showExample = () => (input.placeholder = example());
+	showExample();
+	onLayout(() => {
+		skipOpening();
+		showExample();
+		refresh();
+		field?.ring();
+	});
+
 	// Typing anywhere goes to the field, as long as it is on screen.
 	let inView = true;
 	new IntersectionObserver(([entry]) => (inView = entry.isIntersecting), { threshold: 0.5 }).observe(hero);
 	addEventListener("keydown", (event) => {
 		if (!inView || event.key.length !== 1 || event.key === " ") return;
 		if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-		if ((event.target as Element).closest("input, textarea, select, [contenteditable]")) return;
+		if ((event.target as Element).closest("input:not([type=radio]), textarea, select, [contenteditable]")) return;
 		input.focus({ preventScroll: true });
 	});
 
@@ -234,9 +287,16 @@ import { online } from "../site";
 		gap: 12px;
 	}
 
-	label {
-		display: block;
+	.above {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 16px;
 		margin-bottom: 8px;
+	}
+
+	label {
 		font-weight: 560;
 	}
 
@@ -290,7 +350,7 @@ import { online } from "../site";
 		}
 
 		canvas {
-			mask-image: linear-gradient(to bottom, transparent 0, #000 100px, #000 calc(100% - 480px), transparent calc(100% - 400px));
+			mask-image: linear-gradient(to bottom, transparent 0, #000 100px, #000 calc(100% - 532px), transparent calc(100% - 452px));
 		}
 	}
 </style>

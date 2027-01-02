@@ -19,6 +19,18 @@ export const vowels = ["e", "u", "i", "a", "ee", "", "o", "ua"];
 export const capitals = "TCNSPHZK";
 /** The keys of every consonant, in the order children learn them. */
 export const consonants = "h l H m ss r s x q b v t c hh n N k K w z Z y d j g T C P S SS f p".split(" ");
+
+/** The same for Power Ge'ez, where a consonant alone is the first form. */
+export const power = {
+	vowels: ["", "u", "i", "a", "y", "e", "o"],
+	consonants: "h l H m S r s q b v t c n N x k w X z Z Y d j g T C P f p".split(" "),
+	/** These are other letters with Caps Lock on. */
+	caps: ["h", "s", "H", "t", "T"],
+	/** One letter each, with Caps Lock on. */
+	wa: "lwa mwa rwa swa shwa qwa bwa vwa twa cwa hwa nwa Nwa kwa zwa Zwa dwa jwa gwa Twa tswa Cwa fwa".split(" "),
+	rare: ["q", "h", "k", "g"].flatMap((key) => ["wo", "wi", "we", "wu"].map((end) => key + end)),
+};
+
 /** More spellings that only some keys have. */
 const more: Record<string, string[]> = {
 	s: ["ss"],

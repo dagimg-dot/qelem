@@ -1,24 +1,33 @@
 ---
+import Layouts from "./Layouts.astro";
 import { type } from "../lib/build-engine";
+import type { Layout } from "../lib/engine";
 import { capitals, rows } from "../lib/letters";
 
 /** Wide keys, by how many of the board's 24 columns they take. The others take two. */
 const wide: Record<string, { name: string; short?: string; span: number }> = {
 	Backspace: { name: "Backspace", short: "Del", span: 4 },
+	CapsLock: { name: "Caps Lock", short: "Caps", span: 3 },
 	Enter: { name: "Enter", span: 3 },
 	Shift: { name: "Shift", span: 4 },
 	" ": { name: "Space", span: 16 },
 };
-const board = [
-	[...rows[0], "Backspace"],
-	[...rows[1], "'", "Enter"],
-	["Shift", ...rows[2], ",", ".", ";"],
-	["`", "-", " ", "?", "*"],
+const board: { only?: Layout; keys: string[] }[] = [
+	{ only: "power-geez", keys: [..."1234567890:@"] },
+	{ keys: [...rows[0], "Backspace"] },
+	{ keys: ["CapsLock", ...rows[1], "'", "Enter"] },
+	{ keys: ["Shift", ...rows[2], ",", ".", ";"] },
+	{ keys: ["`", "-", " ", "?", "*"] },
 ];
+/** Caps Lock takes the place of the apostrophe, which Power Ge'ez doesn't need. */
+const only: Record<string, Layout> = { CapsLock: "power-geez", "'": "default" };
 ---
 
 <section class="write" id="write">
-	<h1><label for="text">Type Amharic online with English letters</label></h1>
+	<div class="top">
+		<h1><label for="text">Type Amharic online with English letters</label></h1>
+		<Layouts />
+	</div>
 
 	<div class="sheet">
 		<textarea
@@ -45,8 +54,8 @@ const board = [
 	<div class="board" role="group" aria-label="Keyboard">
 		{
 			board.map((row) => (
-				<div class="row">
-					{row.map((key) => {
+				<div class="row" data-for={row.only}>
+					{row.keys.map((key) => {
 						const special = wide[key];
 						const capital = capitals.includes(key.toUpperCase()) && /[a-z]/.test(key) && type(key.toUpperCase()).text;
 						return (
@@ -55,8 +64,9 @@ const board = [
 								type="button"
 								tabindex="-1"
 								data-key={key}
+								data-for={only[key]}
 								aria-label={special?.name ?? key}
-								aria-pressed={key === "Shift" ? "false" : undefined}
+								aria-pressed={key === "Shift" || key === "CapsLock" ? "false" : undefined}
 								style={special && `grid-column-end: span ${special.span}`}
 							>
 								{special ? (
@@ -68,7 +78,7 @@ const board = [
 									<>
 										<span>{key}</span>
 										<b lang="am">{type(key).text}</b>
-										{capital && <i lang="am">{capital}</i>}
+										<i lang="am">{capital}</i>
 									</>
 								)}
 							</button>
@@ -88,26 +98,53 @@ const board = [
 
 <script>
 	import { Editor } from "../lib/editor";
-	import { engine } from "../lib/engine";
+	import { engine, type Layout } from "../lib/engine";
+	import { capitals } from "../lib/letters";
+	import { layout as chosen, onLayout } from "../lib/layout";
 	import { isOn, onChange, setOn } from "../lib/power";
 
 	const root = document.querySelector<HTMLElement>(".write")!;
 	const area = root.querySelector("textarea")!;
 	const strip = document.querySelector<HTMLElement>(".strip")!;
 	const tail = strip.querySelector("span")!;
-	const caps = [...root.querySelectorAll<HTMLButtonElement>(".key:not(.special)")];
+	const keycaps = [...root.querySelectorAll<HTMLButtonElement>(".key:not(.special)")];
 	const keyOf = (name: string) => root.querySelector<HTMLButtonElement>(`[data-key="${name}"]`)!;
 	const shiftKey = keyOf("Shift");
+	const capsKey = keyOf("CapsLock");
 	const clear = root.querySelector<HTMLButtonElement>('[data-do="clear"]')!;
 	const copies = document.querySelectorAll<HTMLButtonElement>('[data-do="copy"]');
 	const letters = [...document.querySelectorAll<HTMLElement>("[data-letter]")];
 	/** Some letters are in the guide twice, so the keys decide and the letter only helps out. */
-	const inGuide = () =>
-		letters.find((letter) => letter.dataset.keys === editor.held) ??
-		letters.find((letter) => letter.dataset.letter === editor.pending);
+	const inGuide = () => {
+		const same = letters.filter(
+			(letter) =>
+				letter.dataset.letter === editor.pending &&
+				letter.closest<HTMLElement>("[data-for]")!.dataset.for === layout,
+		);
+		return same.find((letter) => letter.dataset.keys === editor.held) ?? same[0];
+	};
+
+	let layout = chosen();
 
 	const qelem = await engine();
 	const editor = new Editor(area, qelem, draw);
+
+	/** What Shift makes of the other keys on the board. */
+	const shifted: Record<string, string> = { "`": "~", "-": "_", "'": '"', ",": "<", ".": ">", ";": ":" };
+	/** What a key of the board types now. Caps Lock is only for the layout, except in English. */
+	function typed(key: string) {
+		if (!/[a-z]/.test(key)) return (shift && shifted[key]) || key;
+		return shift !== (editor.caps && !isOn()) ? key.toUpperCase() : key;
+	}
+
+	/** The letter Shift gives, if it is another one than without. */
+	function corner(key: string) {
+		const capital = key.toUpperCase();
+		if (capital === key) return "";
+		if (layout === "default") return capitals.includes(capital) ? qelem.type(capital).text : "";
+		const [small, big] = [key, capital].map((each) => qelem.type((editor.caps ? "|" : "") + each, layout).text);
+		return big === small ? "" : big;
+	}
 
 	let shift = false;
 	/** The text that is safe to lose: it was copied. */
@@ -127,17 +164,19 @@ const board = [
 		tail.textContent = text.slice(-120).replace(/\s+/g, " ");
 		showStrip();
 
-		for (const cap of caps) {
-			const small = cap.dataset.key!;
-			const key = shift ? small.toUpperCase() : small;
-			const next = isOn() ? qelem.peek(key) : { done: "", pending: "", text: key };
+		capsKey.setAttribute("aria-pressed", String(editor.caps));
+		for (const cap of keycaps) {
+			const key = typed(cap.dataset.key!);
+			const next = isOn() ? qelem.peek(key, editor.caps) : { done: "", pending: "", text: key };
 			// It joins the letter when nothing is finished first and the letter is another one afterwards.
 			const joins = editor.held !== "" && next.done === "" && next.pending !== "" && next.pending !== editor.pending;
-			const letter = next.pending || key;
+			// Keys such as `kw` show two letters until the vowel makes them one. The last is this key's.
+			const letter = [...next.pending].at(-1) ?? key;
 			cap.classList.toggle("joins", joins);
 			cap.classList.toggle("bare", letter === key);
 			cap.querySelector("span")!.textContent = key;
 			cap.querySelector("b")!.textContent = letter;
+			cap.querySelector("i")!.textContent = corner(cap.dataset.key!);
 		}
 
 		lit?.classList.remove("now");
@@ -153,11 +192,23 @@ const board = [
 		draw();
 	}
 
+	function setLayout(to: Layout) {
+		layout = to;
+		editor.finish();
+		qelem.setLayout(to);
+		area.placeholder = `Type ${to === "default" ? "selam" : "slame"} to get ሰላም`;
+		draw();
+	}
+
 	function press(name: string) {
 		if (name === "Shift") return setShift(!shift);
+		if (name === "CapsLock") {
+			editor.caps = !editor.caps;
+			return draw();
+		}
 		if (name === "Backspace") return editor.erase();
 		if (name === "Enter") return editor.insert("\n");
-		editor.press(shift ? name.toUpperCase() : name);
+		editor.press(typed(name));
 		setShift(false);
 	}
 
@@ -176,7 +227,7 @@ const board = [
 		editor.finish();
 		const before = area.value.slice(0, area.selectionStart);
 		if ("word" in example.dataset && /\S$/.test(before)) editor.press(" ");
-		editor.press(example.dataset.keys!);
+		editor.play(example.dataset.keys!);
 	});
 
 	addEventListener("keydown", (event) => {
@@ -184,10 +235,13 @@ const board = [
 		if (event.key === "Escape") return setOn(!isOn(), document.querySelector(".tray"));
 		if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
 
-		keyOf(CSS.escape(event.key.length === 1 ? event.key.toLowerCase() : event.key))?.classList.add("down");
+		// On a Mac, Caps Lock only tells when it is let go to turn off, so it would stay down.
+		if (event.key !== "CapsLock") {
+			keyOf(CSS.escape(event.key.length === 1 ? event.key.toLowerCase() : event.key))?.classList.add("down");
+		}
 		// Typing anywhere goes to the text.
 		if (event.key.length !== 1 || event.key === " ") return;
-		if ((event.target as Element).closest("input, textarea, select, [contenteditable]")) return;
+		if ((event.target as Element).closest("input:not([type=radio]), textarea, select, [contenteditable]")) return;
 		area.focus({ preventScroll: true });
 	});
 	addEventListener("keyup", (event) => {
@@ -200,6 +254,8 @@ const board = [
 		editor.finish();
 		draw();
 	});
+	onLayout(setLayout);
+
 
 	let inView = true;
 	function showStrip() {
@@ -239,7 +295,7 @@ const board = [
 	});
 
 	if (matchMedia("(pointer: fine)").matches && !location.hash) area.focus({ preventScroll: true });
-	draw();
+	setLayout(layout);
 </script>
 
 <style>
@@ -252,6 +308,14 @@ const board = [
 		min-height: calc(max(100dvh, 680px) - 80px);
 		margin-inline: auto;
 		padding: 0 var(--gutter) 28px;
+	}
+
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 32px;
 	}
 
 	h1 {
@@ -401,7 +465,8 @@ const board = [
 			color 120ms var(--ease);
 	}
 
-	.row:nth-child(2) .key:first-child {
+	/* Where Caps Lock isn't there to fill the row. */
+	:global(:root:not([data-layout="power-geez"])) [data-key="a"] {
 		grid-column-start: 2;
 	}
 

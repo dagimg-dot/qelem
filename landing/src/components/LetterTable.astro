@@ -1,0 +1,110 @@
+---
+/** Consonants down the side, vowels along the top. Write.astro types the letter that is clicked. */
+import { type } from "../lib/build-engine";
+import type { Layout } from "../lib/engine";
+
+interface Props {
+	rows: string[];
+	vowels: string[];
+	layout?: Layout;
+	/** The letters that need Caps Lock. */
+	caps?: boolean;
+}
+const { rows, vowels, layout = "default", caps = false } = Astro.props;
+
+const keysOf = (row: string, vowel: string) => (caps ? "|" : "") + row + vowel;
+const letter = (keys: string) => {
+	const { text } = type(keys, layout);
+	// Two letters mean that these keys don't go together.
+	return [...text].length === 1 ? text : "";
+};
+---
+
+<table>
+	<thead>
+		<tr>
+			<td></td>
+			{vowels.map((vowel) => <th scope="col">{vowel || <span class="hidden">no vowel</span>}</th>)}
+		</tr>
+	</thead>
+	<tbody>
+		{
+			rows.map((row) => (
+				<tr>
+					<th scope="row">{row}</th>
+					{vowels.map((vowel) => {
+						const keys = keysOf(row, vowel);
+						const text = letter(keys);
+						return text ? (
+							<td lang="am" data-letter={text} data-keys={keys}>
+								{text}
+							</td>
+						) : (
+							<td />
+						);
+					})}
+				</tr>
+			))
+		}
+	</tbody>
+</table>
+
+<style>
+	table {
+		width: 100%;
+		table-layout: fixed;
+		border-spacing: 0;
+		text-align: center;
+	}
+
+	th {
+		padding: 0;
+		font-family: var(--mono);
+		font-size: 15px;
+		font-weight: 400;
+	}
+
+	thead th {
+		height: 40px;
+	}
+
+	td[lang] {
+		height: 54px;
+		padding: 0;
+		border-radius: var(--radius);
+		font-size: clamp(26px, 2.3vw, 36px);
+		line-height: 1;
+		cursor: pointer;
+		user-select: none;
+	}
+
+	tbody th {
+		border-radius: var(--radius);
+	}
+
+	tr:has(:global(.now)) th {
+		background: var(--well);
+	}
+
+	@media (hover: hover) {
+		td[lang]:hover {
+			background: var(--well);
+		}
+	}
+
+	td.now {
+		background: var(--ink);
+		color: var(--ground);
+	}
+
+	@media (max-width: 860px) {
+		td[lang] {
+			height: 46px;
+			border-radius: 8px;
+		}
+
+		tbody th {
+			border-radius: 8px;
+		}
+	}
+</style>

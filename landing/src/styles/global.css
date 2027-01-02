@@ -201,6 +201,12 @@ pre {
 	white-space: nowrap;
 }
 
+/* What is only right for one layout of the typing page. See Write.astro. */
+:root[data-layout="power-geez"] [data-for="default"],
+:root:not([data-layout="power-geez"]) [data-for="power-geez"] {
+	display: none;
+}
+
 /* The new page spreads over the old one in a diamond. See lib/power.ts. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
