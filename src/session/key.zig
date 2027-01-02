@@ -8,7 +8,7 @@ pub const Key = union(enum) {
     backspace,
     /// Shift, Ctrl and the like, which only change other keys.
     modifier,
-    /// Enter, arrows, the number pad and everything else.
+    /// Enter, arrows and everything else.
     other,
 
     /// Caps Lock is undone: `s` and `S` are different letters here, and a
@@ -20,6 +20,8 @@ pub const Key = union(enum) {
                 if (!caps_lock or !std.ascii.isAlphabetic(char)) return .{ .char = char };
                 return .{ .char = char ^ 0x20 };
             },
+            // The number pad.
+            0xffb0...0xffb9 => .{ .char = @intCast(sym - 0xffb0 + '0') },
             0xff08 => .backspace,
             0xfe01...0xfe13, // AltGr and the layout switches
             0xff14, // Scroll Lock
@@ -38,6 +40,7 @@ test "keysyms" {
     try eql(Key{ .char = 's' }, Key.fromKeysym('S', true));
     try eql(Key{ .char = 'S' }, Key.fromKeysym('s', true)); // Shift and Caps Lock
     try eql(Key{ .char = '.' }, Key.fromKeysym('.', true));
+    try eql(Key{ .char = '9' }, Key.fromKeysym(0xffb9, false)); // number pad
     try eql(Key.backspace, Key.fromKeysym(0xff08, false));
     try eql(Key.modifier, Key.fromKeysym(0xffe1, false)); // Shift
     try eql(Key.modifier, Key.fromKeysym(0xffeb, false)); // Super

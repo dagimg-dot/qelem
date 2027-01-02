@@ -143,3 +143,10 @@ test "nothing is sent when nothing changed" {
     _ = session.press('W', .{ .char = 'W' }, false);
     try std.testing.expect(!session.press('a', .{ .char = 'a' }, false).changed);
 }
+
+test "digits on the number pad keep a comma plain too" {
+    var app: App = .{};
+    app.typeKeys("1,");
+    app.tap(.fromKeysym(0xffb3, false), false);
+    try app.expect("1,3", "");
+}
