@@ -1,7 +1,7 @@
 .{
     .name = .qelem,
     .fingerprint = 0x642c89108507ae54,
-    .version = "0.0.2",
+    .version = "0.0.3",
     .minimum_zig_version = "0.17.0",
     .dependencies = .{},
     .paths = .{ "build.zig", "build.zig.zon", "engine", "src", "assets", "packaging", "protocols", "LICENSE" },
