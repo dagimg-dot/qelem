@@ -8,8 +8,8 @@
 	--line: rgb(255 255 255 / 0.34);
 	--ink: #fff;
 
-	/* Ge'ez comes from Godana and everything else from Saira, so one list sets both. */
-	--type: var(--font-saira), var(--font-godana);
+	/* Ge'ez comes from Godana and everything else from Funnel Display, so one list sets both. */
+	--type: var(--font-funnel), var(--font-godana);
 	--mono: var(--font-martian);
 
 	--gutter: clamp(20px, 4vw, 64px);

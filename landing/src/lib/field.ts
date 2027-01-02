@@ -148,7 +148,7 @@ export class Field {
 		if (!gl) return null;
 
 		const family = getComputedStyle(canvas).fontFamily;
-		// Not all: Saira's fallback names Arial, and the browser calls that a failure where it is missing.
+		// Not all: Funnel Display's fallback names Arial, and the browser calls that a failure where it is missing.
 		await Promise.allSettled([
 			document.fonts.load(`400 40px ${family}`, "ሰላም"),
 			document.fonts.load(`500 40px ${family}`, "selam"),

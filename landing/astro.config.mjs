@@ -28,14 +28,14 @@ export default defineConfig({
 		},
 		{
 			provider: fontProviders.local(),
-			name: "Saira",
-			cssVariable: "--font-saira",
+			name: "Funnel Display",
+			cssVariable: "--font-funnel",
 			fallbacks: ["system-ui", "sans-serif"],
 			options: {
 				variants: [
 					{
-						src: ["@fontsource-variable/saira/files/saira-latin-wght-normal.woff2"],
-						weight: "100 900",
+						src: ["@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2"],
+						weight: "300 800",
 						style: "normal",
 						unicodeRange: latin,
 					},
