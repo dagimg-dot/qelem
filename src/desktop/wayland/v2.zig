@@ -169,6 +169,12 @@ pub fn sendKeymap(v2: *V2, format: u32, fd: i32, size: u32) void {
     const keyboard = v2.virtual_keyboard orelse wl.virtual_keyboard.get(v2.globals.virtual_keyboards, v2.globals.seat);
     v2.virtual_keyboard = keyboard;
     wl.virtual_keyboard.keymap(keyboard, format, fd, size);
+
+    // COSMIC puts on the keymap of whoever presses a key, and forgets Caps Lock
+    // each time. This says to stay with the user's own. Older versions ignore
+    // it, and need the one above.
+    const no_keymap = 0;
+    if (v2.globals.family == .smithay) wl.virtual_keyboard.keymap(keyboard, no_keymap, fd, size);
 }
 
 pub fn sendKey(v2: *V2, time: u32, code: u32, is_down: bool) void {
